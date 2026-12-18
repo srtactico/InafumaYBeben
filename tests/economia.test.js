@@ -91,3 +91,14 @@ test('entrenar no pasa de 99 y el entrenamiento rápido es uno por jornada', () 
     juego.ejecutar('state.roster.forEach(p => { p.con = 20; }); executeTraining(); executeTraining();');
     assert.ok(juego.ejecutar('state.roster.every(p => p.con === 35)'));
 });
+
+test('un jugador vale lo mismo fichado que en un sobre', () => {
+    const juego = club();
+    juego.ejecutar(`
+        fichado = PLAYERS_DB.find(p => p.fcOvr && p.fcOvr !== calcPlayerOVR(p) && !state.roster.some(r => r.id === p.id));
+        state.stats.rep = 99999; state.economy.coins = 1e12; buyPlayer(fichado.id, 'basic');
+        deMercado = state.roster.pop().ovr;
+        grantPackContents([[{ player: fichado }]], []);
+    `);
+    assert.equal(juego.ejecutar('deMercado'), juego.ejecutar('state.roster.at(-1).ovr'));
+});

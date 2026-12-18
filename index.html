@@ -33,7 +33,7 @@
             }
         };
     </script>
-    <link rel="stylesheet" href="styles.css?v=20261218-10">
+    <link rel="stylesheet" href="styles.css?v=20261218-11">
 </head>
 
 <body class="bg-[var(--ui-bg)] text-sky-50 flex flex-col h-screen overflow-hidden">
@@ -2117,7 +2117,7 @@
 
     <!-- Modal 1v1 Invite Alert -->
     <div id="modal-1v1-invite"
-        class="fixed top-20 left-1/2 transform -translate-x-1/2 bg-gradient-to-br from-blue-900 to-indigo-900 border-2 border-blue-400 text-white p-5 rounded-xl shadow-[0_0_40px_rgba(59,130,246,0.6)] z-[9999] hidden w-80 text-center animate-[bounce_1s_infinite]">
+        class="fixed top-20 inset-x-0 mx-auto bg-gradient-to-br from-blue-900 to-indigo-900 border-2 border-blue-400 text-white p-5 rounded-xl shadow-[0_0_40px_rgba(59,130,246,0.6)] z-[9999] hidden w-80 text-center">
         <div class="text-3xl mb-2">⚔️</div>
         <h3 class="font-bold uppercase tracking-widest text-sm mb-1 text-yellow-400">¡Reto 1vs1 Recibido!</h3>
         <p class="text-xs text-sky-200 mb-4 font-mono"><span id="invite-sender-name"
@@ -2451,7 +2451,7 @@
             <!-- Panel de información del jugador -->
             <div class="goal-info-box glass-panel">
                 <div class="goal-player-image-container">
-                    <img loading="lazy" id="goal-scorer-avatar" src="images/players/default.jpg" alt="Jugador" class="goal-player-img">
+                    <img loading="lazy" id="goal-scorer-avatar" src="images/sin-foto.svg" alt="Jugador" class="goal-player-img">
                 </div>
                 <div class="goal-text-details">
                     <div class="goal-minute-badge" id="goal-min-display">42'</div>
@@ -2467,7 +2467,7 @@
     <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-auth-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>
     <script src="https://cdn.socket.io/4.7.4/socket.io.min.js"></script>
-    <script src="app.js?v=20261218-10"></script>
+    <script src="app.js?v=20261218-11"></script>
 
     
 </body>

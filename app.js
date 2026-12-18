@@ -1087,7 +1087,7 @@ function addFC26PlayerRow(row, isEstimated) {
     const existing = playerByName.get(matchKey);
     const photo = existing && existing.img
         ? existing.img
-        : `assets/players/${teamAbbr}/${name.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")}.jpg`;
+        : 'images/sin-foto.svg';
     const playerData = {
         name,
         pos: legacyPos,
@@ -1164,9 +1164,14 @@ function calcPlayerOVR(p) {
     return Math.max(50, Math.min(99, ovr)); // Limitar entre 50 y 99
 }
 
+// Media de un jugador de la base de datos: la de FC 26 si la tiene; si no, la calculada
+function getBaseOVR(p) {
+    return Number.isFinite(p.fcOvr) ? p.fcOvr : calcPlayerOVR(p);
+}
+
 // Calcular precios dinámicamente en base a su OVR (calidad) y reputación
 PLAYERS_DB.forEach(p => {
-    const ovr = calcPlayerOVR(p);
+    const ovr = getBaseOVR(p);
     let basePrice, premPrice;
 
     // Curva de precios exponencial por OVR
@@ -1193,7 +1198,7 @@ PLAYERS_DB.forEach(p => {
 
 // Inicializar DB 
 PLAYERS_DB.forEach(p => {
-    p.ovr = calcPlayerOVR(p);
+    p.ovr = getBaseOVR(p);
     p.morale = 100;
     p.con = 100;
     p.injuryMatches = 0;
@@ -1330,6 +1335,11 @@ function cleanState(s) {
         AI_TEAMS.forEach(ai => s.league.push({ name: ai.name, isUser: false, ovr: ai.ovr, pld: 0, w: 0, d: 0, l: 0, gf: 0, ga: 0, pts: 0, badge: ai }));
     } else {
         s.league.forEach(t => { if (!t.isUser && !t.badge) t.badge = AI_TEAMS.find(a => a.name === t.name) || AI_TEAMS[0]; });
+    }
+
+    // Las partidas antiguas guardan rutas de fotos que nunca han existido
+    if (Array.isArray(s.roster)) {
+        s.roster.forEach(p => { if (p?.img?.startsWith?.('assets/players/')) p.img = 'images/sin-foto.svg'; });
     }
 
     if (!s.flags) s.flags = { canTrain: true, canTalk: true };
@@ -2147,6 +2157,7 @@ function bindPvpMatchEvents(pvpSocket) {
         pending1v1Invite = null;
         currentGameMode = data.mode || currentGameMode;
         document.getElementById('modal-1v1-invite').classList.add('hidden');
+        document.getElementById('modal-match-speed').classList.add('hidden');
         document.getElementById('app-layout').classList.add('hidden');
         closeAlert();
         closeSubpage();
@@ -3251,6 +3262,12 @@ window.dragStart = function (e, pId, slotIndex) {
 window.dragEnd = function (e) { e.target.classList.remove('opacity-50'); };
 window.allowDrop = function (e) { e.preventDefault(); };
 
+// Un expulsado no se puede cambiar: el equipo sigue con uno menos hasta el final
+function isSentOff(id) {
+    return localMatchActive && matchState.sanctioned?.has(id) && state.roster.some(p => p.id === id && p.suspension > 0);
+}
+const SENT_OFF_TEXT = 'Ese jugador está expulsado: no se puede cambiar por otro.';
+
 window.dropOnPitch = function (e, targetSlotIndex) {
     e.preventDefault(); if (!dragSrc.id) return;
 
@@ -3270,6 +3287,7 @@ window.dropOnPitch = function (e, targetSlotIndex) {
     if (originSlot === targetSlotIndex) return; // Mismo slot, nada que hacer
 
     const targetPlayerId = state.lineup[targetSlotIndex];
+    if (originSlot === null && isSentOff(targetPlayerId)) return showAlert(SENT_OFF_TEXT);
     if (originSlot !== null) {
         state.lineup[originSlot] = targetPlayerId;
         state.lineup[targetSlotIndex] = dragSrc.id;
@@ -3282,6 +3300,7 @@ window.dropOnPitch = function (e, targetSlotIndex) {
 
 window.dropOnBench = function (e) {
     e.preventDefault();
+    if (isSentOff(dragSrc.id)) return showAlert(SENT_OFF_TEXT);
     if (dragSrc.slot !== null) { state.lineup[dragSrc.slot] = null; saveState(); renderTactics(); }
 };
 
@@ -3297,10 +3316,11 @@ window.autoFillLineup = function () {
         '5-4-1': ['POR', 'DEF', 'DEF', 'DEF', 'DEF', 'DEF', 'MED', 'MED', 'MED', 'MED', 'DEL']
     };
     const targetLayout = posMap[state.formation];
-    let newLineup = new Array(11).fill(null);
+    let newLineup = state.lineup.map(id => isSentOff(id) ? id : null);
     let availableRoster = [...state.roster].filter(p => !(p.injuryMatches > 0) && !p.suspension).sort((a, b) => b.ovr - a.ovr);
 
     for (let i = 0; i < 11; i++) {
+        if (newLineup[i] !== null) continue;
         let neededPos = targetLayout[i];
         let bestPlayerIndex = availableRoster.findIndex(p => p.pos === neededPos);
         if (bestPlayerIndex !== -1) {
@@ -3528,7 +3548,9 @@ function handleTouchEnd(e) {
         }
 
         const targetPlayerId = state.lineup[targetSlot];
-        if (originSlot !== null) {
+        if (originSlot === null && isSentOff(targetPlayerId)) {
+            showAlert(SENT_OFF_TEXT);
+        } else if (originSlot !== null) {
             state.lineup[originSlot] = targetPlayerId;
             state.lineup[targetSlot] = touchDragData.id;
         } else {
@@ -3542,7 +3564,9 @@ function handleTouchEnd(e) {
             const existingIdx = state.lineup.findIndex(id => id === touchDragData.id);
             if (existingIdx !== -1) originSlot = existingIdx;
         }
-        if (originSlot !== null) {
+        if (isSentOff(touchDragData.id)) {
+            showAlert(SENT_OFF_TEXT);
+        } else if (originSlot !== null) {
             state.lineup[originSlot] = null;
             saveState(); renderTactics();
         }
@@ -3754,6 +3778,7 @@ window.buyPlayer = function (id, curr) {
 
 const MIN_ROSTER_SIZE = 11;
 window.sellPlayer = function (id, sellValue) {
+    if (isSentOff(id)) return showAlert('No puedes vender a un expulsado hasta que acabe el partido.');
     if (state.roster.length <= MIN_ROSTER_SIZE) return showAlert(`No puedes vender: necesitas al menos ${MIN_ROSTER_SIZE} jugadores en plantilla.`);
     showConfirm(`¿Vender al jugador y añadir €${(sellValue / 1000000).toFixed(1)}M al club?`, () => {
         if (state.roster.length <= MIN_ROSTER_SIZE || !state.roster.some(p => p.id === id)) return;
@@ -4341,6 +4366,7 @@ window.startMatch = function () {
 }
 
 window.selectMatchSpeed = function (speed) {
+    if (pvpRoomId) return document.getElementById('modal-match-speed').classList.add('hidden');
     simSpeedMs = SIM_SPEED_MAP[speed] || 350;
     cancelOutgoingInvite();
     if (pending1v1Invite) reject1v1Invite();
@@ -5264,7 +5290,7 @@ window.showPlayerInfo = function (id) {
         <img loading="lazy" src="${p.img}" class="w-20 h-20 rounded-full border-4 border-yellow-400 mx-auto mb-3 shadow-lg">
         <h3 class="text-xl font-bold text-white mb-1">${p.name}</h3>
         <span class="pos-badge ${pClass} mb-4 inline-block">${p.pos}</span>
-        <div class="text-4xl font-black text-yellow-400 mb-4 font-gaming">${calcPlayerOVR(p)}</div>
+        <div class="text-4xl font-black text-yellow-400 mb-4 font-gaming">${getPlayerOVR(p)}</div>
         <div class="text-left px-4 space-y-1">
             ${p.pos === 'POR' ? `
                 ${statBar('SAL', p.sal)}
@@ -5524,6 +5550,8 @@ function setNowPlayingVisibility() {
 const YT_STATE = { ENDED: 0, PAUSED: 2, CUED: 5 };
 let youTubePlayer = null;
 let youTubeState = -1;
+let youTubeStarted = false; // true cuando la canción ha llegado a sonar
+let youTubeChosen = false; // true si el jugador la ha elegido en la lista
 let youTubeApiPromise = null;
 let youTubeRequest = 0;
 let youTubeStartTimer = null;
@@ -5580,6 +5608,7 @@ function stopYouTube() {
     if (youTubePlayer) youTubePlayer.destroy();
     youTubePlayer = null;
     youTubeState = -1;
+    youTubeStarted = false;
     document.getElementById('youtube-player').classList.add('hidden');
     document.getElementById('youtube-frame').innerHTML = '';
 }
@@ -5612,8 +5641,16 @@ async function startYouTube(track) {
                 onStateChange: event => {
                     if (request !== youTubeRequest) return;
                     youTubeState = event.data;
+                    if (youTubeState === 1) youTubeStarted = true;
                     updateNowPlaying();
                     if (youTubeState === YT_STATE.ENDED) skipToNextTrack();
+                },
+                // El navegador exige pulsar: si la eligió el jugador espera a que le dé a reproducir; si no, se pasa a otra
+                onAutoplayBlocked: () => {
+                    if (request !== youTubeRequest) return;
+                    if (!youTubeChosen) return skipToNextTrack();
+                    youTubeState = YT_STATE.CUED;
+                    updateNowPlaying();
                 },
                 onError: event => {
                     console.warn(`YouTube no deja reproducir "${track.title}". Código de error: ${event.data}`);
@@ -5655,6 +5692,7 @@ window.toggleMusicPanel = function () {
 window.chooseTrack = function (index) {
     document.getElementById('music-panel').classList.add('hidden');
     rememberPlayedTrack(index);
+    youTubeChosen = true;
     playTrack(index);
 }
 
@@ -5667,6 +5705,7 @@ function handleBgMusicPlay() {
 window.skipToNextTrack = function () {
     const index = getNextTrackIndex();
     rememberPlayedTrack(index);
+    youTubeChosen = false;
     playTrack(index);
     preloadNextTrack();
 }
@@ -5688,7 +5727,7 @@ window.toggleBgMusic = function () {
     const audio = document.getElementById('bg-music');
     if (!audio) return;
     if (isYouTubeTrack()) {
-        if (isMusicPlaying()) youTubePlayer?.pauseVideo?.();
+        if (youTubeStarted && isMusicPlaying()) youTubePlayer?.pauseVideo?.();
         else youTubePlayer?.playVideo?.();
     } else if (audio.paused) {
         audio.play().catch(() => {
@@ -5882,7 +5921,7 @@ function getCurrentPackRates(pityCount = getPackPityCount()) {
 }
 
 function getPackCategoryForPlayer(player) {
-    const ovr = Number.isFinite(player.fcOvr) ? player.fcOvr : calcPlayerOVR(player);
+    const ovr = getBaseOVR(player);
     return PACK_PULL_CATEGORIES.find(category => ovr >= category.ovrMin && ovr <= category.ovrMax);
 }
 
@@ -5906,7 +5945,7 @@ function selectPackCategory(rates) {
 const RETIRED_PLAYER_IDS = new Set([506, 507]); // Neymar, Luis Suarez — add more IDs as needed
 
 function getPlayerRarity(p) {
-    const ovr = Number.isFinite(p.fcOvr) ? p.fcOvr : calcPlayerOVR(p);
+    const ovr = getBaseOVR(p);
     if (RETIRED_PLAYER_IDS.has(p.id)) return 'icono';
     if (ovr >= 94) return 'icono';
     if (ovr >= 88) return 'diamante';
@@ -5949,7 +5988,7 @@ function pickPlayerByRarity(category, excludeIds) {
     if (candidates.length === 0) {
         const allWithOvr = PLAYERS_DB.filter(player => !excludeIds.has(player.id)).map(player => ({
             player,
-            ovr: Number.isFinite(player.fcOvr) ? player.fcOvr : calcPlayerOVR(player)
+            ovr: getBaseOVR(player)
         }));
         if (allWithOvr.length === 0) return null;
         const getDistance = ovr => ovr < category.ovrMin
@@ -6022,7 +6061,7 @@ function generateStarterPackCards() {
     ];
 
     // For starter pack, use lower tier players (rep 0 or low rep)
-    const starterPool = PLAYERS_DB.filter(p => p.rep <= 800).map(p => ({ ...p, ovr: calcPlayerOVR(p) }));
+    const starterPool = PLAYERS_DB.filter(p => p.rep <= 800).map(p => ({ ...p, ovr: getBaseOVR(p) }));
 
     function shuffle(arr) {
         for (let i = arr.length - 1; i > 0; i--) {
@@ -6073,7 +6112,7 @@ function grantPackContents(sobres, bonusesPerSobre) {
             con: 100,
             morale: 100,
             injuryMatches: 0,
-            ovr: Number.isFinite(player.fcOvr) ? player.fcOvr : calcPlayerOVR(player)
+            ovr: getBaseOVR(player)
         });
     });
     bonusesPerSobre.flat().forEach(b => {
@@ -6094,7 +6133,7 @@ let packRevealState = {
 
 function buildCardHTML(card, index) {
     const p = card.player;
-    const ovr = Number.isFinite(p.fcOvr) ? p.fcOvr : calcPlayerOVR(p);
+    const ovr = getBaseOVR(p);
     const rarityClass = getRarityCSSClass(card.rarity);
     const position = p.specificPos || p.position || p.pos;
     const teamAbbr = p.teamAbbr || p.team || p.clubAbbr || '';

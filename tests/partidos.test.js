@@ -64,3 +64,29 @@ test('los nombres de otros jugadores no pueden meter código en la página', () 
     const limpio = juego.ejecutar('escapeHTML(`<img src=x onerror="a(\'b\')">`)');
     assert.doesNotMatch(limpio, /[<>"']/);
 });
+
+test('un expulsado no se puede sustituir en el descanso', () => {
+    const juego = cargarJuego();
+    juego.nuevoClub();
+    juego.ejecutar(`
+        state.roster.push({ ...PLAYERS_DB.find(p => !state.roster.some(r => r.id === p.id)) });
+        launchMatch();
+        rojo = state.lineup[3];
+        state.roster.find(p => p.id === rojo).suspension = 2;
+        matchState.sanctioned.add(rojo);
+        autoFillLineup();
+    `);
+    assert.equal(juego.ejecutar('state.lineup[3] === rojo'), true);
+    assert.equal(juego.ejecutar('getStartingXI().length'), 10);
+
+    juego.ejecutar('dragSrc = { id: state.roster[11].id, slot: null }; dropOnPitch({ preventDefault() { } }, 3)');
+    juego.ejecutar('dragSrc = { id: rojo, slot: 3 }; dropOnBench({ preventDefault() { } })');
+    assert.equal(juego.ejecutar('getStartingXI().length'), 10);
+});
+
+test('no empieza un partido local si ya hay uno contra otro jugador', () => {
+    const juego = cargarJuego();
+    juego.nuevoClub();
+    juego.ejecutar("pvpRoomId = 'sala'; selectMatchSpeed('normal')");
+    assert.equal(juego.ejecutar('localMatchActive'), false);
+});
