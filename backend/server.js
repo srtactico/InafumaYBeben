@@ -12,7 +12,22 @@ const cors = require('cors');
 const admin = require('firebase-admin');
 
 // Inicializar Firebase Admin
-const serviceAccount = require('./key/serviceaccountkey.json');
+// La clave privada llega por una variable de entorno: nunca debe estar en el repositorio.
+function loadServiceAccount() {
+    const raw = process.env.FIREBASE_SERVICE_ACCOUNT;
+    if (!raw) {
+        console.error('Falta la variable de entorno FIREBASE_SERVICE_ACCOUNT (el JSON de la clave de Firebase).');
+        process.exit(1);
+    }
+    try {
+        return JSON.parse(raw);
+    } catch {
+        // No mostramos el error original porque puede incluir trozos de la clave.
+        console.error('FIREBASE_SERVICE_ACCOUNT no contiene un JSON válido.');
+        process.exit(1);
+    }
+}
+const serviceAccount = loadServiceAccount();
 admin.initializeApp({
   credential: admin.credential.cert(serviceAccount)
 });
