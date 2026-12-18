@@ -110,6 +110,38 @@ test('partido completo: la 2ª parte espera a los dos y el marcador cuadra', () 
     assert.equal(s.partidosEnMarcha(), 0);
 });
 
+test('los cambios del descanso cuentan en la 2ª parte y no permiten trampas', () => {
+    const s = arrancarServidor();
+    const [a, b] = ['a', 'b'].map(s.conectar);
+    a.enviar('join_lobby', equipo());
+    b.enviar('join_lobby', equipo());
+    const { roomId } = a.ultimo('match_start');
+    const enviar = (socket, team) => socket.enviar('match_halftime_lineup', { roomId, team });
+
+    // Cambia al primer titular por el jugador 12 y, de paso, intenta mejorar al segundo
+    const cambiado = equipo();
+    cambiado.roster[0] = { ...PLAYERS_DB[11] };
+    cambiado.roster[1].name = 'Tramposo';
+    cambiado.lineup = cambiado.roster.map(p => p.id);
+
+    enviar(a, cambiado);
+    jugarHasta(s, a, 'match_halftime');
+    const expulsados = a.recibido.filter(([ev, d]) => ev === 'match_tick' && d.card?.type === 'red' && d.card.side === 'home').map(([, d]) => d.card.playerId);
+    enviar(a, { roster: [], lineup: [] });
+    assert.equal(a.ultimo('halftime_response').error, true, 'once incompleto');
+    enviar(a, cambiado);
+    a.enviar('resume_match', { roomId });
+    enviar(a, equipo()); // Ya ha dicho que está listo: no cuenta
+    b.enviar('resume_match', { roomId });
+
+    if (expulsados.includes(PLAYERS_DB[0].id)) return assert.equal(b.veces('match_lineup'), 0, 'un expulsado no se cambia');
+    const aviso = b.ultimo('match_lineup');
+    assert.equal(b.veces('match_lineup'), 1);
+    assert.equal(aviso.side, 'home');
+    assert.deepEqual(aviso.changes, [{ in: PLAYERS_DB[11].name, out: PLAYERS_DB[0].name }]);
+    assert.ok(!aviso.roster.some(p => p.name === 'Tramposo'));
+});
+
 test('si un jugador no responde en el descanso, el partido sigue solo', () => {
     const s = arrancarServidor();
     const [a, b] = ['a', 'b'].map(s.conectar);
@@ -156,7 +188,7 @@ test('los datos mal formados o tramposos no tiran el servidor', () => {
     const s = arrancarServidor();
     const a = s.conectar('a');
     const basura = [undefined, null, 5, 'x', [], {}, { roster: [null], lineup: [1] }, { roster: 'x', lineup: {} }, { team: 3 }];
-    const eventos = ['join_lobby', 'invite_friend', 'cancel_invite', 'respond_invite', 'resume_match', 'match_halftime_action', 'register_user'];
+    const eventos = ['join_lobby', 'invite_friend', 'cancel_invite', 'respond_invite', 'resume_match', 'match_halftime_action', 'match_halftime_lineup', 'register_user'];
     for (const ev of eventos) {
         for (const dato of basura) assert.doesNotThrow(() => a.enviar(ev, dato), `${ev} ${JSON.stringify(dato)}`);
     }

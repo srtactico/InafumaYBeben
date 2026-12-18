@@ -1804,6 +1804,8 @@ let pvpSocket = null;
 let pvpRoomId = null;
 let pvpSide = null; // 'home' o 'away'
 let pvpMatchFinished = false;
+let pvpEditingTactics = false; // true mientras se hacen cambios en el descanso online
+let pvpOpponentBadge = null;
 let localMatchActive = false; // true desde que empieza un partido local hasta que se sale de él
 
 window.showPlayModeSelect = function () {
@@ -2198,6 +2200,7 @@ function bindPvpMatchEvents(pvpSocket) {
         // Badges (FM-style)
         const myBadge = { shape: state.team.shape, c1: state.team.c1, c2: state.team.c2, pattern: state.team.pattern };
         const oppBadge = data.opponentBadge || { shape: 'shape-shield', c1: '#666', c2: '#333' };
+        pvpOpponentBadge = oppBadge;
 
         if (pvpSide === 'home') {
             document.getElementById('pvp-home-shield').innerHTML = getBadgeHTML(data.homeName, myBadge.shape, myBadge.c1, myBadge.c2, 'w-8 h-10 text-[8px]', myBadge.pattern);
@@ -2326,13 +2329,26 @@ function bindPvpMatchEvents(pvpSocket) {
 
     pvpSocket.on('halftime_response', (data) => {
         const logDiv = document.getElementById('pvp-match-narrative');
-        logDiv.innerHTML += `<div class="text-blue-400 mt-2 text-xs italic">${data.message}</div>`;
+        logDiv.innerHTML += `<div class="text-blue-400 mt-2 text-xs italic">${escapeHTML(data.message)}</div>`;
         logDiv.scrollTop = logDiv.scrollHeight;
+        if (data.error) showAlert(escapeHTML(data.message));
         // Tras la charla hay que poder pulsar todavía "Jugar 2ª parte"
         if (data.ready) document.getElementById('pvp-halftime-actions').classList.add('hidden');
     });
 
+    // Cambios de cualquiera de los dos equipos en el descanso
+    pvpSocket.on('match_lineup', (data) => {
+        const isMine = data.side === pvpSide;
+        const color = (isMine ? state.team : pvpOpponentBadge)?.c1 || (data.side === 'home' ? '#2563eb' : '#dc2626');
+        renderFormationPanel(data.side === 'home' ? 'pvp-fm-formation-home' : 'pvp-fm-formation-away', data.roster, color);
+        data.changes.forEach(c => {
+            pvpMatchState.events.push({ min: 45, icon: '🔄', text: escapeHTML(`Entra ${c.in}, sale ${c.out}`), side: data.side });
+        });
+        pvpRenderMatchEvents(data.side);
+    });
+
     pvpSocket.on('match_resume', (data) => {
+        pvpReturnToMatch();
         document.getElementById('pvp-halftime-actions').classList.add('hidden');
         const logDiv = document.getElementById('pvp-match-narrative');
         logDiv.innerHTML += `<div class="mt-4"><strong class="text-white">${data.message}</strong></div>`;
@@ -2344,6 +2360,7 @@ function bindPvpMatchEvents(pvpSocket) {
 
     // ---- FIN DEL PARTIDO ----
     pvpSocket.on('match_result', (data) => {
+        pvpReturnToMatch();
         pvpStopPitchAnimation();
         document.getElementById('pvp-post-match').classList.remove('hidden');
         document.getElementById('pvp-halftime-actions').classList.add('hidden');
@@ -2499,6 +2516,7 @@ window.pvpHalftimeAction = function (action) {
 }
 
 window.pvpGoToTactics = function () {
+    pvpEditingTactics = true;
     document.getElementById('pvp-match-modal').classList.add('hidden');
     document.getElementById('app-layout').classList.remove('hidden');
     setNowPlayingVisibility();
@@ -2508,13 +2526,29 @@ window.pvpGoToTactics = function () {
     topBtn.innerHTML = 'VOLVER AL PARTIDO ⏱';
     topBtn.className = "btn-continue shadow-lg bg-yellow-600";
     topBtn.onclick = function () {
-        document.getElementById('app-layout').classList.add('hidden');
-        document.getElementById('pvp-match-modal').classList.remove('hidden');
-        setNowPlayingVisibility();
-        topBtn.innerHTML = 'CONTINUAR ⏭';
-        topBtn.className = "btn-continue shadow-lg";
-        topBtn.onclick = startMatch;
+        const problem = getLineupProblem();
+        if (problem) return showAlert(problem);
+        pvpReturnToMatch();
     };
+}
+
+// Vuelve de Tácticas al partido online (también si la 2ª parte empieza sola)
+function pvpReturnToMatch() {
+    if (!pvpEditingTactics) return;
+    pvpEditingTactics = false;
+    document.getElementById('app-layout').classList.add('hidden');
+    document.getElementById('pvp-match-modal').classList.remove('hidden');
+    setNowPlayingVisibility();
+    const topBtn = document.getElementById('top-continue-btn');
+    topBtn.innerHTML = 'CONTINUAR ⏭';
+    topBtn.className = "btn-continue shadow-lg";
+    topBtn.onclick = startMatch;
+}
+
+// Envía el once al servidor tras cada cambio, para no perderlo si se acaba el descanso
+function pvpSendHalftimeLineup() {
+    if (!pvpEditingTactics || !pvpSocket || !pvpRoomId || getLineupProblem()) return;
+    pvpSocket.emit('match_halftime_lineup', { roomId: pvpRoomId, team: getPvpTeamPayload() });
 }
 
 window.pvpResumeMatch = function () {
@@ -3270,6 +3304,7 @@ if (benchPager) {
 }
 
 function renderTactics() {
+    pvpSendHalftimeLineup();
     const formSelect = document.getElementById('tactics-formation');
     if (formSelect) formSelect.value = state.formation;
     const pitch = document.getElementById('pitch-players');

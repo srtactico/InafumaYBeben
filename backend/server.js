@@ -389,11 +389,56 @@ function runMatchLoop(roomId, targetMinute) {
     }, 800);
 }
 
+// Datos de los jugadores que se enseñan al rival
+function displayRoster(roster) {
+    return roster.map(p => ({ id: p.id, name: p.name, pos: p.pos, ovr: p.ovr || calcPlayerOVR(p), img: p.img }));
+}
+
+// Probabilidad de marcar: diferencia de medias más el efecto de la charla
+function updateProbabilities(room) {
+    const [home, away] = room.players;
+    const ms = room.matchState;
+    const edge = (home.teamOvr - away.teamOvr) * 0.003;
+    ms.homeProb = Math.max(0.005, 0.08 + edge + ms.talkBonus[0]);
+    ms.awayProb = Math.max(0.005, 0.08 - edge + ms.talkBonus[1]);
+}
+
+// Cambia el once de un jugador en el descanso. Devuelve un texto si no es válido.
+function changeHalftimeLineup(player, data) {
+    const { team, error } = readTeam(data);
+    if (error) return error;
+    if (!player.firstHalfRoster) player.firstHalfRoster = player.roster;
+    const firstHalf = player.firstHalfRoster;
+    const sentOff = firstHalf.find(p => p.suspension > 0 && !team.lineup.includes(p.id));
+    if (sentOff) return `No puedes sustituir a ${sentOff.name}: está expulsado.`;
+
+    // Quien ya jugaba conserva sus datos: en el descanso no se puede mejorar a un jugador
+    player.roster = team.roster.map(p => firstHalf.find(old => old.id === p.id) || p);
+    player.lineup = team.lineup;
+    player.teamOvr = calcTeamOvr(player.roster, player.lineup);
+    return null;
+}
+
 function startSecondHalf(roomId) {
     const room = rooms.get(roomId);
     if (!room || !room.matchState.halftime) return;
     room.matchState.halftime = false;
     clearTimeout(room.matchState.halftimeTimer);
+    updateProbabilities(room);
+
+    // Los cambios se anuncian a los dos al empezar la 2ª parte
+    room.players.forEach((player, i) => {
+        if (!player.firstHalfRoster) return;
+        const before = player.firstHalfRoster;
+        const entered = player.roster.filter(p => !before.some(b => b.id === p.id)).map(p => p.name);
+        const left = before.filter(p => !player.lineup.includes(p.id)).map(p => p.name);
+        if (entered.length === 0) return;
+        io.to(roomId).emit('match_lineup', {
+            side: i === 0 ? 'home' : 'away',
+            roster: displayRoster(player.roster),
+            changes: entered.map((name, n) => ({ in: name, out: left[n] }))
+        });
+    });
     io.to(roomId).emit('match_resume', { message: '45\': Arranca la segunda mitad.' });
     runMatchLoop(roomId, 90);
 }
@@ -451,7 +496,6 @@ function finishByWalkover(room, leaverIndex) {
 /** Crea la sala, avisa a los dos jugadores y arranca la primera parte. */
 function startRoom(home, away, mode) {
     const roomId = generateRoomId();
-    const ovrEdge = (home.teamOvr - away.teamOvr) * 0.003;
     const room = {
         id: roomId,
         players: [home, away],  // [0] = home, [1] = away
@@ -460,16 +504,15 @@ function startRoom(home, away, mode) {
             homeGoals: 0,
             awayGoals: 0,
             min: 0,
-            homeProb: Math.max(0.005, 0.08 + ovrEdge),
-            awayProb: Math.max(0.005, 0.08 - ovrEdge),
+            talkBonus: [0, 0], // Efecto de la charla: [local, visitante]
             interval: null,
             cards: [],
             stats: { hPoss: 50, aPoss: 50, hShots: 0, aShots: 0, hSot: 0, aSot: 0, hCorners: 0, aCorners: 0, hXG: 0, aXG: 0 }
         }
     };
+    updateProbabilities(room);
     rooms.set(roomId, room);
 
-    const displayRoster = roster => roster.map(p => ({ id: p.id, name: p.name, pos: p.pos, ovr: p.ovr || calcPlayerOVR(p), img: p.img }));
     [[home, away, 'home'], [away, home, 'away']].forEach(([me, opponent, side]) => {
         me.socket.join(roomId);
         me.socket.emit('match_start', {
@@ -689,9 +732,16 @@ io.on('connection', (socket) => {
             change = works ? 0.02 : -0.01;
             message = works ? '¡La bronca ha funcionado! Mayor empuje ofensivo.' : 'Los jugadores se ponen nerviosos tras los gritos.';
         }
-        const key = room.players[0].socketId === socket.id ? 'homeProb' : 'awayProb';
-        ms[key] = Math.max(0.005, ms[key] + change);
+        ms.talkBonus[room.players[0].socketId === socket.id ? 0 : 1] = change;
         socket.emit('halftime_response', { message });
+    });
+
+    // Cambios en el descanso: { roomId, team }. Solo cuentan antes de pulsar "Jugar 2ª parte"
+    on('match_halftime_lineup', (data) => {
+        const room = getHalftimeRoom(data.roomId);
+        if (!room || room.matchState.ready.has(socket.id)) return;
+        const error = changeHalftimeLineup(room.players.find(p => p.socketId === socket.id), data.team);
+        if (error) socket.emit('halftime_response', { error: true, message: error });
     });
 
     // Listo para la 2ª parte: empieza cuando lo están los dos
