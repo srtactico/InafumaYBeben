@@ -1132,6 +1132,13 @@
                                 <tbody id="squad-tbody"></tbody>
                             </table>
                         </div>
+                        <div id="squad-pagination" class="list-pagination">
+                            <span id="squad-page-status" aria-live="polite"></span>
+                            <div class="flex gap-2">
+                                <button id="squad-page-previous" class="list-page-button" data-squad-page="previous">Anterior</button>
+                                <button id="squad-page-next" class="list-page-button" data-squad-page="next">Siguiente</button>
+                            </div>
+                        </div>
                     </div>
                 </div>
 
@@ -1181,6 +1188,13 @@
                                     class="bg-[#272738] p-3 border-b border-[#313145] text-xs font-bold uppercase tracking-widest text-center text-slate-300">
                                     Banquillo</div>
                                 <div id="bench-list" class="flex-1 overflow-y-auto p-3 bg-[#111119]"></div>
+                                <div id="bench-pagination" class="bench-pagination">
+                                    <span id="bench-page-status" aria-live="polite"></span>
+                                    <div class="flex gap-1">
+                                        <button class="list-page-button" data-bench-page="previous">Anterior</button>
+                                        <button class="list-page-button" data-bench-page="next">Siguiente</button>
+                                    </div>
+                                </div>
                             </div>
                         </div>
                     </div>
@@ -1210,8 +1224,7 @@
 
                             <div class="w-full flex justify-center">
                                 <input type="text" id="market-search" class="search-input-centered"
-                                    placeholder="Introduce el nombre o apellido del jugador..."
-                                    oninput="filterMarket()">
+                                    placeholder="Introduce el nombre o apellido del jugador...">
                             </div>
                         </div>
 
@@ -1243,6 +1256,13 @@
                                     </thead>
                                     <tbody id="market-tbody"></tbody>
                                 </table>
+                            </div>
+                        </div>
+                        <div id="market-pagination" class="list-pagination">
+                            <span id="market-page-status" aria-live="polite"></span>
+                            <div class="flex gap-2">
+                                <button id="market-page-previous" class="list-page-button" data-market-page="previous">Anterior</button>
+                                <button id="market-page-next" class="list-page-button" data-market-page="next">Siguiente</button>
                             </div>
                         </div>
                     </div>
@@ -1300,37 +1320,40 @@
                         <div class="mt-8 glass-panel p-6 rounded-xl border border-[#313145]">
                             <h3
                                 class="text-sm font-bold text-white uppercase tracking-widest mb-4 border-b border-[#313145] pb-2">
-                                Probabilidades por carta</h3>
-                            <div class="grid grid-cols-2 md:grid-cols-5 gap-4 text-center text-xs">
+                                Probabilidades y suerte acumulada</h3>
+                            <div class="pack-pity-panel">
+                                <div>
+                                    <div class="pack-pity-label">Sobres sin carta Top</div>
+                                    <div class="pack-pity-value"><span id="pack-pity-count">0</span> / 20</div>
+                                </div>
+                                <p id="pack-pity-message" class="pack-pity-message" aria-live="polite">
+                                    Las probabilidades mejoran con cada sobre sin Top.
+                                </p>
+                            </div>
+                            <div class="pack-odds-grid text-center text-xs">
                                 <div class="bg-[#111119] p-3 rounded border border-[#313145]">
                                     <img loading="lazy" src="images/Bronce.png" class="w-12 h-16 mx-auto mb-2 rounded object-cover">
-                                    <div class="text-amber-600 font-bold">Bronce</div>
-                                    <div class="text-white font-mono text-lg">35%</div>
-                                    <div class="text-slate-500 text-[10px]">OVR 70-75</div>
+                                    <div class="text-amber-600 font-bold">Normal</div>
+                                    <div id="pack-odds-normal" class="text-white font-mono text-lg">65%</div>
+                                    <div class="text-slate-500 text-[10px]">OVR &lt; 75</div>
                                 </div>
                                 <div class="bg-[#111119] p-3 rounded border border-[#313145]">
                                     <img loading="lazy" src="images/Plata3.png" class="w-12 h-16 mx-auto mb-2 rounded object-cover">
-                                    <div class="text-slate-300 font-bold">Plata</div>
-                                    <div class="text-white font-mono text-lg">35%</div>
-                                    <div class="text-slate-500 text-[10px]">OVR 76-81</div>
+                                    <div class="text-slate-300 font-bold">Buena</div>
+                                    <div id="pack-odds-good" class="text-white font-mono text-lg">27%</div>
+                                    <div class="text-slate-500 text-[10px]">OVR 75-84</div>
                                 </div>
                                 <div class="bg-[#111119] p-3 rounded border border-yellow-500/30">
                                     <img loading="lazy" src="images/Oro3.png" class="w-12 h-16 mx-auto mb-2 rounded object-cover">
-                                    <div class="text-yellow-400 font-bold">Oro</div>
-                                    <div class="text-white font-mono text-lg">20%</div>
-                                    <div class="text-slate-500 text-[10px]">OVR 82-87</div>
-                                </div>
-                                <div class="bg-[#111119] p-3 rounded border border-purple-500/30">
-                                    <img loading="lazy" src="images/Diamante3.png" class="w-12 h-16 mx-auto mb-2 rounded object-cover">
-                                    <div class="text-purple-400 font-bold">Diamante</div>
-                                    <div class="text-white font-mono text-lg">8%</div>
-                                    <div class="text-slate-500 text-[10px]">OVR 88-93</div>
+                                    <div class="text-yellow-400 font-bold">Élite</div>
+                                    <div id="pack-odds-elite" class="text-white font-mono text-lg">6.5%</div>
+                                    <div class="text-slate-500 text-[10px]">OVR 85-88</div>
                                 </div>
                                 <div class="bg-[#111119] p-3 rounded border border-cyan-500/30">
                                     <img loading="lazy" src="images/Icono3.png" class="w-12 h-16 mx-auto mb-2 rounded object-cover">
-                                    <div class="text-cyan-400 font-bold">Icono</div>
-                                    <div class="text-white font-mono text-lg">2%</div>
-                                    <div class="text-slate-500 text-[10px]">OVR 94+</div>
+                                    <div class="text-cyan-400 font-bold">Top / Especial</div>
+                                    <div id="pack-odds-top" class="text-white font-mono text-lg">1.5%</div>
+                                    <div class="text-slate-500 text-[10px]">OVR 89+</div>
                                 </div>
                             </div>
                             <div class="mt-4 grid grid-cols-2 gap-4 text-center text-xs">
@@ -1504,6 +1527,7 @@
                         <span class="text-slate-600">-</span>
                         <span id="sim-away-score" class="broadcast-score-value">0</span>
                     </div>
+                    <span id="match-phase-label" class="match-phase-label">PREVIA</span>
                 </div>
                 <div class="flex items-center gap-2 md:gap-4 w-1/3 justify-start">
                     <div id="sim-away-shield" class="w-7 h-9 md:w-12 md:h-16 shrink-0"></div>
@@ -1513,6 +1537,17 @@
             </div>
             <div class="match-progress-bg w-full" style="height:4px;border-radius:4px;">
                 <div id="match-progress" class="match-progress-fill" style="border-radius:4px;"></div>
+            </div>
+            <div class="match-live-controls" aria-label="Controles de simulación">
+                <span id="match-hud-alert" class="match-hud-alert" role="status" aria-live="polite"></span>
+                <div class="match-live-control-group">
+                    <button id="match-pause-button" class="match-control-button" onclick="toggleMatchPause()">PAUSAR</button>
+                    <span class="match-control-divider" aria-hidden="true"></span>
+                    <button class="match-control-button" data-match-rate="1" onclick="setMatchPlaybackRate(1)" aria-pressed="true">1x</button>
+                    <button class="match-control-button" data-match-rate="2" onclick="setMatchPlaybackRate(2)" aria-pressed="false">2x</button>
+                    <button class="match-control-button" data-match-rate="4" onclick="setMatchPlaybackRate(4)" aria-pressed="false">4x</button>
+                    <button id="match-finish-now" class="match-control-button match-control-finish" onclick="finishMatchNow()">AL RESULTADO</button>
+                </div>
             </div>
         </header>
 
@@ -1583,6 +1618,17 @@
                         <span id="fm-stat-corners-away" class="fm-stat-val">0</span>
                     </div>
                     <div class="fm-stat-label-center">Corners</div>
+                    <div class="fm-stat-row">
+                        <span id="fm-stat-fouls-home" class="fm-stat-val">0</span>
+                        <div class="fm-stat-bar-wrap">
+                            <div class="fm-stat-bar">
+                                <div id="fm-bar-fouls-h" class="fm-stat-bar-fill-home" style="width:50%"></div>
+                                <div id="fm-bar-fouls-a" class="fm-stat-bar-fill-away" style="width:50%"></div>
+                            </div>
+                        </div>
+                        <span id="fm-stat-fouls-away" class="fm-stat-val">0</span>
+                    </div>
+                    <div class="fm-stat-label-center">Faltas</div>
                     <div class="fm-stat-row">
                         <span id="fm-stat-poss-home" class="fm-stat-val">50%</span>
                         <div class="fm-stat-bar-wrap">
@@ -2265,11 +2311,12 @@
     <!-- Modal Revelación de Sobres (Fullscreen FIFA-style) -->
     <div id="modal-pack-reveal"
         class="fixed inset-0 bg-black z-[9000] hidden flex flex-col items-center justify-center">
+        <div id="pack-reveal-flash" class="pack-reveal-flash" aria-hidden="true"></div>
         <div class="pack-reveal-container">
             <div id="pack-reveal-header" class="text-center mb-6">
                 <h2 class="text-2xl font-gaming text-yellow-400 uppercase tracking-widest" id="pack-reveal-title">
                     Abriendo Sobre</h2>
-                <p class="text-xs text-slate-400 mt-1" id="pack-reveal-subtitle"></p>
+                <p class="text-xs text-slate-400 mt-1" id="pack-reveal-subtitle" aria-live="polite"></p>
             </div>
             <!-- Pack that user swipes down to tear open -->
             <div id="pack-envelope" class="pack-envelope">
@@ -2342,21 +2389,9 @@
     <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-auth-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>
     <script src="https://cdn.socket.io/4.7.4/socket.io.min.js"></script>
-    <script src="players_db.js"></script>
     <script src="app.js?v=1774258067185"></script>
 
-    <script>
-    function togglePasswordVisibility(inputId, btn) {
-        var input = document.getElementById(inputId);
-        if (input.type === 'password') {
-            input.type = 'text';
-            btn.innerHTML = '<svg class="w-5 h-5 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21"></path></svg>';
-        } else {
-            input.type = 'password';
-            btn.innerHTML = '<svg class="w-5 h-5 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"></path></svg>';
-        }
-    }
-    </script>
+    
 </body>
 
 </html>

@@ -18,7 +18,7 @@ admin.initializeApp({
 });
 const db = admin.firestore();
 
-const { PLAYERS_DB } = require('../players_db.js');
+const { PLAYERS_DB } = require('../tools/players_db.js');
 
 const app = express();
 app.use(cors());
