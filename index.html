@@ -2,6 +2,10 @@
 <html lang="es">
 
 <head>
+    <script>
+        // Live Server abre 127.0.0.1, y YouTube bloquea algunas canciones en esa dirección. En localhost sí suenan.
+        if (location.hostname === '127.0.0.1') location.replace(location.href.replace('127.0.0.1', 'localhost'));
+    </script>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="theme-color" content="#0a0f1e">
@@ -29,7 +33,7 @@
             }
         };
     </script>
-    <link rel="stylesheet" href="styles.css?v=20261218-9">
+    <link rel="stylesheet" href="styles.css?v=20261218-10">
 </head>
 
 <body class="bg-[var(--ui-bg)] text-sky-50 flex flex-col h-screen overflow-hidden">
@@ -2463,7 +2467,7 @@
     <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-auth-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>
     <script src="https://cdn.socket.io/4.7.4/socket.io.min.js"></script>
-    <script src="app.js?v=20261218-9"></script>
+    <script src="app.js?v=20261218-10"></script>
 
     
 </body>

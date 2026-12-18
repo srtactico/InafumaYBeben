@@ -5521,7 +5521,7 @@ function setNowPlayingVisibility() {
 }
 
 /* --- Canciones de YouTube dentro del carrusel --- */
-const YT_STATE = { ENDED: 0, PLAYING: 1, PAUSED: 2, BUFFERING: 3 };
+const YT_STATE = { ENDED: 0, PAUSED: 2, CUED: 5 };
 let youTubePlayer = null;
 let youTubeState = -1;
 let youTubeApiPromise = null;
@@ -5539,7 +5539,8 @@ function canPlayYouTube() {
 }
 
 function isMusicPlaying() {
-    if (isYouTubeTrack()) return youTubeState === YT_STATE.PLAYING || youTubeState === YT_STATE.BUFFERING;
+    // Durante los anuncios YouTube dice "sin empezar" (-1): también cuenta como sonando
+    if (isYouTubeTrack()) return !Object.values(YT_STATE).includes(youTubeState);
     const audio = document.getElementById('bg-music');
     return Boolean(audio) && !audio.paused;
 }
@@ -5589,7 +5590,8 @@ async function startYouTube(track) {
     const skipIfCurrent = () => { if (request === youTubeRequest) skipToNextTrack(); };
     document.getElementById('youtube-player').classList.remove('hidden');
     document.getElementById('youtube-title').textContent = track.title;
-    // Si no arranca (sin conexión o bloqueado), la música sigue con otra canción
+    // Si el reproductor no llega a cargar, la música sigue con otra canción.
+    // Una vez cargado no hay límite de tiempo: antes de la canción puede haber anuncios.
     youTubeStartTimer = setTimeout(skipIfCurrent, 12000);
     try {
         const YT = await loadYouTubeApi();
@@ -5603,17 +5605,20 @@ async function startYouTube(track) {
             events: {
                 onReady: event => {
                     if (request !== youTubeRequest) return;
+                    clearTimeout(youTubeStartTimer);
                     applyMusicVolume(musicVolume);
                     event.target.playVideo();
                 },
                 onStateChange: event => {
                     if (request !== youTubeRequest) return;
                     youTubeState = event.data;
-                    if (youTubeState === YT_STATE.PLAYING || youTubeState === YT_STATE.PAUSED) clearTimeout(youTubeStartTimer);
                     updateNowPlaying();
                     if (youTubeState === YT_STATE.ENDED) skipToNextTrack();
                 },
-                onError: skipIfCurrent
+                onError: event => {
+                    console.warn(`YouTube no deja reproducir "${track.title}". Código de error: ${event.data}`);
+                    skipIfCurrent();
+                }
             }
         });
     } catch (error) {
