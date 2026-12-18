@@ -5252,7 +5252,7 @@ window.showLegalModal = function (type) {
                 <li><strong>Preferencias:</strong> que has aceptado este aviso, la última pestaña abierta, la canción que suena y el contador de suerte de los sobres.</li>
             </ul>
             <p>Usamos sobre todo el almacenamiento del navegador, que funciona de forma parecida a las cookies. No usamos cookies de publicidad ni de análisis propias.</p>
-            <p><strong>Servicios externos:</strong> la web carga recursos de otros servicios (por ejemplo, Google y las webs donde están las fotos), que reciben datos técnicos como tu dirección IP.</p>
+            <p><strong>Servicios externos:</strong> la web carga recursos de otros servicios (por ejemplo, Google y las webs donde están las fotos), que reciben datos técnicos como tu dirección IP. Si eliges una canción de YouTube, su reproductor puede guardar datos en tu navegador.</p>
             <p><strong>Control:</strong> puedes borrar estos datos desde la configuración de tu navegador. Tendrás que volver a iniciar sesión, pero tu partida seguirá guardada en tu cuenta.</p>
             <p class="text-slate-500 text-[10px] mt-4">Última actualización: Diciembre 2026</p>`;
     } else if (type === 'aviso') {
@@ -5272,7 +5272,9 @@ window.showLegalModal = function (type) {
         body.innerHTML = `
             <p><strong>Vídeo de la portada:</strong> ${link('https://commons.wikimedia.org/wiki/File:Samsunspor-Boluspor_ma%C3%A7%C4%B1_(23.10.22)_penalt%C4%B1_gol%C3%BC.webm', '"Samsunspor-Boluspor maçı (23.10.22) penaltı golü"')}, de 𐰇𐱅𐰚𐰤 (Wikimedia Commons), con licencia ${link('https://creativecommons.org/licenses/by-sa/4.0/', 'CC BY-SA 4.0')}. Se muestra en menor tamaño, sin sonido y oscurecido.</p>
             <p><strong>Música de Kevin MacLeod</strong> (${link('https://incompetech.com', 'incompetech.com')}), con licencia ${link('https://creativecommons.org/licenses/by/4.0/', 'Creative Commons: By Attribution 4.0')}:</p>
-            <ul class="list-disc ml-5 space-y-1">${freeSongs}</ul>`;
+            <ul class="list-disc ml-5 space-y-1">${freeSongs}</ul>
+            <p><strong>Canciones de YouTube:</strong> se escuchan con el reproductor oficial de YouTube y pertenecen a sus autores.</p>
+            <ul class="list-disc ml-5 space-y-1">${YOUTUBE_SONGS.map(s => `<li>${link(`https://www.youtube.com/watch?v=${s.id}`, escapeHTML(s.title))}</li>`).join('')}</ul>`;
     }
     document.getElementById('modal-legal').classList.remove('hidden');
 }
@@ -5442,6 +5444,46 @@ function setNowPlayingVisibility() {
     const inMatch = (matchLocal && !matchLocal.classList.contains('hidden'))
         || (matchPvp && !matchPvp.classList.contains('hidden'));
     bar.classList.toggle('hidden', inMatch);
+    if (inMatch) closeYouTubePlayer();
+}
+
+// Canciones que se escuchan con el reproductor oficial de YouTube (no se copia ningún archivo)
+const YOUTUBE_SONGS = [
+    { id: 'VUIgT-E4IS0', title: 'Bulin 47 x Kevin Wai - Dame Hombro' },
+    { id: 'KktT_jxfR8s', title: 'Farruko x El Alfa x Axel Rulay - Si Es Trucho Es Trucho (Remix)' }
+];
+let resumeMusicAfterYouTube = false;
+
+window.toggleYouTubePlayer = function () {
+    const panel = document.getElementById('youtube-player');
+    if (!panel.classList.contains('hidden')) return closeYouTubePlayer();
+    document.getElementById('youtube-songs').innerHTML = YOUTUBE_SONGS.map((song, i) =>
+        `<button type="button" class="youtube-song" aria-pressed="false" onclick="playYouTubeSong(${i})">${escapeHTML(song.title)}</button>`).join('');
+    panel.classList.remove('hidden');
+}
+
+window.playYouTubeSong = function (index) {
+    const audio = document.getElementById('bg-music');
+    if (!audio.paused) resumeMusicAfterYouTube = true;
+    audio.pause();
+    // YouTube solo se carga cuando el jugador elige una canción
+    document.getElementById('youtube-frame').innerHTML = `<iframe src="https://www.youtube-nocookie.com/embed/${YOUTUBE_SONGS[index].id}?autoplay=1&playsinline=1&rel=0" title="${escapeHTML(YOUTUBE_SONGS[index].title)}" allow="autoplay; encrypted-media; fullscreen" referrerpolicy="strict-origin-when-cross-origin"></iframe>`;
+    document.querySelectorAll('.youtube-song').forEach((b, i) => b.setAttribute('aria-pressed', String(i === index)));
+}
+
+// Al cerrar se para YouTube y vuelve la música del juego si estaba sonando
+window.closeYouTubePlayer = function () {
+    document.getElementById('youtube-player').classList.add('hidden');
+    document.getElementById('youtube-frame').innerHTML = '';
+    if (resumeMusicAfterYouTube) document.getElementById('bg-music').play().catch(() => { });
+    resumeMusicAfterYouTube = false;
+}
+
+// Si vuelve a sonar la música del juego, se cierra YouTube para que no suenen las dos a la vez
+function handleBgMusicPlay() {
+    updateNowPlaying();
+    resumeMusicAfterYouTube = false;
+    if (document.getElementById('youtube-frame').innerHTML) closeYouTubePlayer();
 }
 
 window.skipToNextTrack = function () {
@@ -5521,9 +5563,9 @@ window.initBgMusic = function () {
     audio.addEventListener('ended', handleTrackEnded);
     audio.removeEventListener('error', handleBgMusicError);
     audio.addEventListener('error', handleBgMusicError);
-    audio.removeEventListener('play', updateNowPlaying);
+    audio.removeEventListener('play', handleBgMusicPlay);
     audio.removeEventListener('pause', updateNowPlaying);
-    audio.addEventListener('play', updateNowPlaying);
+    audio.addEventListener('play', handleBgMusicPlay);
     audio.addEventListener('pause', updateNowPlaying);
 
     updateNowPlaying();
