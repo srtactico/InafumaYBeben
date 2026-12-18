@@ -1662,6 +1662,13 @@ function setStarterLineup() {
 window.logout = function () { auth.signOut().then(() => { state = null; location.reload(); }).catch(err => console.error('Error al cerrar sesión:', err)); }
 
 // Abrir Ajustes
+// Lleva al formulario de la portada con la pestaña elegida
+window.goToLandingForm = function (mode) {
+    toggleAuth(mode);
+    document.getElementById('portada-inicio').scrollIntoView();
+    document.getElementById(mode === 'login' ? 'log-user' : 'reg-user').focus({ preventScroll: true });
+}
+
 window.openSettings = function () {
     showSubpage('settings');
 }
@@ -1678,11 +1685,7 @@ window.updateVolume = function (type, val) {
         }
         saveState();
     }
-    const volume = parseFloat(val);
-    if (type === 'music') {
-        const bgm = document.getElementById('bg-music');
-        if (bgm) bgm.volume = volume;
-    }
+    if (type === 'music') applyMusicVolume(parseFloat(val));
 }
 window.closeSettings = function () {
     document.getElementById('modal-settings').classList.add('hidden');
@@ -5310,7 +5313,7 @@ window.showLegalModal = function (type) {
                 <li><strong>Preferencias:</strong> que has aceptado este aviso, la última pestaña abierta, la canción que suena y el contador de suerte de los sobres.</li>
             </ul>
             <p>Usamos sobre todo el almacenamiento del navegador, que funciona de forma parecida a las cookies. No usamos cookies de publicidad ni de análisis propias.</p>
-            <p><strong>Servicios externos:</strong> la web carga recursos de otros servicios (por ejemplo, Google y las webs donde están las fotos), que reciben datos técnicos como tu dirección IP. Si eliges una canción de YouTube, su reproductor puede guardar datos en tu navegador.</p>
+            <p><strong>Servicios externos:</strong> la web carga recursos de otros servicios (por ejemplo, Google y las webs donde están las fotos), que reciben datos técnicos como tu dirección IP. Cuando suena una canción de YouTube, se carga su reproductor, que puede guardar datos en tu navegador.</p>
             <p><strong>Control:</strong> puedes borrar estos datos desde la configuración de tu navegador. Tendrás que volver a iniciar sesión, pero tu partida seguirá guardada en tu cuenta.</p>
             <p class="text-slate-500 text-[12px] mt-4">Última actualización: Diciembre 2026</p>`;
     } else if (type === 'aviso') {
@@ -5325,14 +5328,14 @@ window.showLegalModal = function (type) {
     } else if (type === 'creditos') {
         title.textContent = 'Créditos';
         const link = (url, text) => `<a href="${url}" target="_blank" rel="noopener noreferrer" class="text-sky-300 underline">${text}</a>`;
-        const freeSongs = MUSIC_PLAYLIST.filter(t => t.src.startsWith('music/Kevin MacLeod'))
+        const freeSongs = MUSIC_PLAYLIST.filter(t => t.src?.startsWith('music/Kevin MacLeod'))
             .map(t => `<li>"${t.title.replace('Kevin MacLeod - ', '')}"</li>`).join('');
         body.innerHTML = `
             <p><strong>Vídeo de la portada:</strong> ${link('https://commons.wikimedia.org/wiki/File:Samsunspor-Boluspor_ma%C3%A7%C4%B1_(23.10.22)_penalt%C4%B1_gol%C3%BC.webm', '"Samsunspor-Boluspor maçı (23.10.22) penaltı golü"')}, de 𐰇𐱅𐰚𐰤 (Wikimedia Commons), con licencia ${link('https://creativecommons.org/licenses/by-sa/4.0/', 'CC BY-SA 4.0')}. Se muestra en menor tamaño, sin sonido y oscurecido.</p>
             <p><strong>Música de Kevin MacLeod</strong> (${link('https://incompetech.com', 'incompetech.com')}), con licencia ${link('https://creativecommons.org/licenses/by/4.0/', 'Creative Commons: By Attribution 4.0')}:</p>
             <ul class="list-disc ml-5 space-y-1">${freeSongs}</ul>
             <p><strong>Canciones de YouTube:</strong> se escuchan con el reproductor oficial de YouTube y pertenecen a sus autores.</p>
-            <ul class="list-disc ml-5 space-y-1">${YOUTUBE_SONGS.map(s => `<li>${link(`https://www.youtube.com/watch?v=${s.id}`, escapeHTML(s.title))}</li>`).join('')}</ul>`;
+            <ul class="list-disc ml-5 space-y-1">${MUSIC_PLAYLIST.filter(s => s.youtubeId).map(s => `<li>${link(`https://www.youtube.com/watch?v=${s.youtubeId}`, escapeHTML(s.title))}</li>`).join('')}</ul>`;
     }
     document.getElementById('modal-legal').classList.remove('hidden');
 }
@@ -5428,7 +5431,10 @@ const MUSIC_PLAYLIST = [
     { src: 'music/Kevin MacLeod - Shiny Tech.mp3', title: 'Kevin MacLeod - Shiny Tech' },
     { src: 'music/Kevin MacLeod - Highlight Reel.mp3', title: 'Kevin MacLeod - Highlight Reel' },
     { src: 'music/Kevin MacLeod - Dance Monster.mp3', title: 'Kevin MacLeod - Dance Monster' },
-    { src: 'music/Kevin MacLeod - Long Time Coming.mp3', title: 'Kevin MacLeod - Long Time Coming' }
+    { src: 'music/Kevin MacLeod - Long Time Coming.mp3', title: 'Kevin MacLeod - Long Time Coming' },
+    // Canciones de YouTube: suenan con su reproductor oficial (no se copia ningún archivo)
+    { youtubeId: 'VUIgT-E4IS0', title: 'Bulin 47 x Kevin Wai - Dame Hombro' },
+    { youtubeId: 'KktT_jxfR8s', title: 'Farruko x El Alfa x Axel Rulay - Si Es Trucho Es Trucho (Remix)' }
 ];
 let currentTrackIndex = -1;
 let shuffledQueue = [];
@@ -5458,15 +5464,17 @@ function rememberPlayedTrack(index) {
 }
 
 function getNextTrackIndex() {
+    let index;
     if (playedTrackHistoryPosition < playedTrackHistory.length - 1) {
-        return playedTrackHistory[++playedTrackHistoryPosition];
-    }
-    if (preloadedNextTrack) {
-        const nextIndex = preloadedNextTrack.index;
+        index = playedTrackHistory[++playedTrackHistoryPosition];
+    } else if (preloadedNextTrack) {
+        index = preloadedNextTrack.index;
         preloadedNextTrack = null;
-        return nextIndex;
+    } else {
+        index = pickRandomTrack(currentTrackIndex);
     }
-    return pickRandomTrack(currentTrackIndex);
+    while (MUSIC_PLAYLIST[index].youtubeId && !canPlayYouTube()) index = pickRandomTrack(index);
+    return index;
 }
 
 // Audio control - start after cookie acceptance, persist across reloads
@@ -5484,9 +5492,9 @@ function updateNowPlaying() {
     if (titleEl && currentTrackIndex >= 0 && currentTrackIndex < MUSIC_PLAYLIST.length) {
         titleEl.textContent = MUSIC_PLAYLIST[currentTrackIndex].title;
     }
-    const audio = document.getElementById('bg-music');
-    if (toggleIcon && audio) {
-        if (audio.paused) {
+    document.querySelectorAll('.music-song').forEach((b, i) => b.setAttribute('aria-pressed', String(i === currentTrackIndex)));
+    if (toggleIcon) {
+        if (!isMusicPlaying()) {
             toggleIcon.innerHTML = '<path d="M8 5v14l11-7z"></path>';
         } else {
             toggleIcon.innerHTML = '<rect x="6" y="5" width="4" height="14"></rect><rect x="14" y="5" width="4" height="14"></rect>';
@@ -5494,94 +5502,190 @@ function updateNowPlaying() {
     }
 }
 
+function isInMatch() {
+    const matchLocal = document.getElementById('match-modal');
+    const matchPvp = document.getElementById('pvp-match-modal');
+    return Boolean((matchLocal && !matchLocal.classList.contains('hidden'))
+        || (matchPvp && !matchPvp.classList.contains('hidden')));
+}
+
 function setNowPlayingVisibility() {
     const bar = document.getElementById('now-playing-bar');
     if (!bar) return;
-    const matchLocal = document.getElementById('match-modal');
-    const matchPvp = document.getElementById('pvp-match-modal');
-    const inMatch = (matchLocal && !matchLocal.classList.contains('hidden'))
-        || (matchPvp && !matchPvp.classList.contains('hidden'));
+    const inMatch = isInMatch();
     bar.classList.toggle('hidden', inMatch);
-    if (inMatch) closeYouTubePlayer();
+    if (!inMatch) return;
+    document.getElementById('music-panel').classList.add('hidden');
+    // El vídeo taparía el partido: se sigue con una canción del juego
+    if (isYouTubeTrack()) playTrack(getNextTrackIndex(), isMusicPlaying());
 }
 
-// Canciones que se escuchan con el reproductor oficial de YouTube (no se copia ningún archivo)
-const YOUTUBE_SONGS = [
-    { id: 'VUIgT-E4IS0', title: 'Bulin 47 x Kevin Wai - Dame Hombro' },
-    { id: 'KktT_jxfR8s', title: 'Farruko x El Alfa x Axel Rulay - Si Es Trucho Es Trucho (Remix)' }
-];
-let resumeMusicAfterYouTube = false;
+/* --- Canciones de YouTube dentro del carrusel --- */
+const YT_STATE = { ENDED: 0, PLAYING: 1, PAUSED: 2, BUFFERING: 3 };
+let youTubePlayer = null;
+let youTubeState = -1;
+let youTubeApiPromise = null;
+let youTubeRequest = 0;
+let youTubeStartTimer = null;
+let musicVolume = 0.05;
 
-window.toggleYouTubePlayer = function () {
-    const panel = document.getElementById('youtube-player');
-    if (!panel.classList.contains('hidden')) return closeYouTubePlayer();
-    document.getElementById('youtube-songs').innerHTML = YOUTUBE_SONGS.map((song, i) =>
-        `<button type="button" class="youtube-song" aria-pressed="false" onclick="playYouTubeSong(${i})">${escapeHTML(song.title)}</button>`).join('');
-    panel.classList.remove('hidden');
+function isYouTubeTrack() {
+    return Boolean(MUSIC_PLAYLIST[currentTrackIndex]?.youtubeId);
 }
 
-window.playYouTubeSong = function (index) {
+// YouTube no se carga hasta que se acepta el aviso inicial, ni durante los partidos
+function canPlayYouTube() {
+    return Boolean(localStorage.getItem('inafuma_cookies')) && !isInMatch();
+}
+
+function isMusicPlaying() {
+    if (isYouTubeTrack()) return youTubeState === YT_STATE.PLAYING || youTubeState === YT_STATE.BUFFERING;
     const audio = document.getElementById('bg-music');
-    if (!audio.paused) resumeMusicAfterYouTube = true;
-    audio.pause();
-    // YouTube solo se carga cuando el jugador elige una canción
-    document.getElementById('youtube-frame').innerHTML = `<iframe src="https://www.youtube-nocookie.com/embed/${YOUTUBE_SONGS[index].id}?autoplay=1&playsinline=1&rel=0" title="${escapeHTML(YOUTUBE_SONGS[index].title)}" allow="autoplay; encrypted-media; fullscreen" referrerpolicy="strict-origin-when-cross-origin"></iframe>`;
-    document.querySelectorAll('.youtube-song').forEach((b, i) => b.setAttribute('aria-pressed', String(i === index)));
+    return Boolean(audio) && !audio.paused;
 }
 
-// Al cerrar se para YouTube y vuelve la música del juego si estaba sonando
-window.closeYouTubePlayer = function () {
+// Un solo volumen para las canciones del juego y las de YouTube
+function applyMusicVolume(volume) {
+    musicVolume = volume;
+    const audio = document.getElementById('bg-music');
+    if (audio) audio.volume = volume;
+    if (youTubePlayer?.setVolume) {
+        youTubePlayer.unMute();
+        youTubePlayer.setVolume(Math.round(volume * 100));
+    }
+    document.querySelectorAll('.music-volume, #setting-music').forEach(input => { input.value = volume; });
+}
+
+function loadYouTubeApi() {
+    if (!youTubeApiPromise) {
+        youTubeApiPromise = new Promise((resolve, reject) => {
+            window.onYouTubeIframeAPIReady = () => resolve(window.YT);
+            const script = document.createElement('script');
+            script.src = 'https://www.youtube.com/iframe_api';
+            script.onerror = () => {
+                youTubeApiPromise = null;
+                script.remove();
+                reject(new Error('No se ha podido cargar YouTube'));
+            };
+            document.head.appendChild(script);
+        });
+    }
+    return youTubeApiPromise;
+}
+
+function stopYouTube() {
+    youTubeRequest++;
+    clearTimeout(youTubeStartTimer);
+    if (youTubePlayer) youTubePlayer.destroy();
+    youTubePlayer = null;
+    youTubeState = -1;
     document.getElementById('youtube-player').classList.add('hidden');
     document.getElementById('youtube-frame').innerHTML = '';
-    if (resumeMusicAfterYouTube) document.getElementById('bg-music').play().catch(() => { });
-    resumeMusicAfterYouTube = false;
 }
 
-// Si vuelve a sonar la música del juego, se cierra YouTube para que no suenen las dos a la vez
-function handleBgMusicPlay() {
+async function startYouTube(track) {
+    stopYouTube();
+    const request = youTubeRequest;
+    const skipIfCurrent = () => { if (request === youTubeRequest) skipToNextTrack(); };
+    document.getElementById('youtube-player').classList.remove('hidden');
+    document.getElementById('youtube-title').textContent = track.title;
+    // Si no arranca (sin conexión o bloqueado), la música sigue con otra canción
+    youTubeStartTimer = setTimeout(skipIfCurrent, 12000);
+    try {
+        const YT = await loadYouTubeApi();
+        if (request !== youTubeRequest) return;
+        const holder = document.createElement('div');
+        document.getElementById('youtube-frame').replaceChildren(holder);
+        youTubePlayer = new YT.Player(holder, {
+            host: 'https://www.youtube-nocookie.com',
+            videoId: track.youtubeId,
+            playerVars: { autoplay: 1, playsinline: 1, rel: 0 },
+            events: {
+                onReady: event => {
+                    if (request !== youTubeRequest) return;
+                    applyMusicVolume(musicVolume);
+                    event.target.playVideo();
+                },
+                onStateChange: event => {
+                    if (request !== youTubeRequest) return;
+                    youTubeState = event.data;
+                    if (youTubeState === YT_STATE.PLAYING || youTubeState === YT_STATE.PAUSED) clearTimeout(youTubeStartTimer);
+                    updateNowPlaying();
+                    if (youTubeState === YT_STATE.ENDED) skipToNextTrack();
+                },
+                onError: skipIfCurrent
+            }
+        });
+    } catch (error) {
+        console.warn(error.message);
+        skipIfCurrent();
+    }
+}
+
+// Único sitio donde se cambia de canción, sea del juego o de YouTube
+function playTrack(index, autoplay = true) {
+    const audio = document.getElementById('bg-music');
+    if (!audio) return;
+    const track = MUSIC_PLAYLIST[index];
+    currentTrackIndex = index;
+    localStorage.setItem('inafuma_music_track', String(index));
+    localStorage.setItem('inafuma_music_time', '0');
+    if (track.youtubeId) {
+        audio.pause();
+        startYouTube(track);
+    } else {
+        stopYouTube();
+        audio.src = getSafeAudioSrc(track.src);
+        if (autoplay) audio.play().catch(() => { updateNowPlaying(); });
+    }
     updateNowPlaying();
-    resumeMusicAfterYouTube = false;
-    if (document.getElementById('youtube-frame').innerHTML) closeYouTubePlayer();
+}
+
+window.toggleMusicPanel = function () {
+    document.getElementById('music-songs').innerHTML = MUSIC_PLAYLIST.map((song, i) =>
+        `<button type="button" class="music-song" aria-pressed="${i === currentTrackIndex}" onclick="chooseTrack(${i})">${escapeHTML(song.title)}${song.youtubeId ? ' <span>YouTube</span>' : ''}</button>`).join('');
+    document.getElementById('music-panel').classList.toggle('hidden');
+}
+
+window.chooseTrack = function (index) {
+    document.getElementById('music-panel').classList.add('hidden');
+    rememberPlayedTrack(index);
+    playTrack(index);
+}
+
+// Si el audio del juego arranca mientras suena YouTube, se para: nunca suenan dos a la vez
+function handleBgMusicPlay() {
+    if (isYouTubeTrack()) document.getElementById('bg-music').pause();
+    updateNowPlaying();
 }
 
 window.skipToNextTrack = function () {
-    const audio = document.getElementById('bg-music');
-    if (!audio) return;
-    currentTrackIndex = getNextTrackIndex();
-    rememberPlayedTrack(currentTrackIndex);
-    audio.src = getSafeAudioSrc(MUSIC_PLAYLIST[currentTrackIndex].src);
-    localStorage.setItem('inafuma_music_track', String(currentTrackIndex));
-    localStorage.setItem('inafuma_music_time', '0');
-    updateNowPlaying();
-    audio.play().catch(() => { updateNowPlaying(); });
+    const index = getNextTrackIndex();
+    rememberPlayedTrack(index);
+    playTrack(index);
     preloadNextTrack();
 }
 
 window.skipToPrevTrack = function () {
     const audio = document.getElementById('bg-music');
     if (!audio) return;
-    if (audio.currentTime > 3) {
-        audio.currentTime = 0;
+    const currentTime = isYouTubeTrack() ? (youTubePlayer?.getCurrentTime?.() || 0) : audio.currentTime;
+    if (currentTime > 3 || playedTrackHistoryPosition <= 0) {
+        if (isYouTubeTrack()) youTubePlayer?.seekTo?.(0, true);
+        else audio.currentTime = 0;
         localStorage.setItem('inafuma_music_time', '0');
         return;
     }
-    if (playedTrackHistoryPosition <= 0) {
-        audio.currentTime = 0;
-        localStorage.setItem('inafuma_music_time', '0');
-        return;
-    }
-    currentTrackIndex = playedTrackHistory[--playedTrackHistoryPosition];
-    audio.src = getSafeAudioSrc(MUSIC_PLAYLIST[currentTrackIndex].src);
-    localStorage.setItem('inafuma_music_track', String(currentTrackIndex));
-    localStorage.setItem('inafuma_music_time', '0');
-    updateNowPlaying();
-    audio.play().catch(() => { updateNowPlaying(); });
+    playTrack(playedTrackHistory[--playedTrackHistoryPosition]);
 }
 
 window.toggleBgMusic = function () {
     const audio = document.getElementById('bg-music');
     if (!audio) return;
-    if (audio.paused) {
+    if (isYouTubeTrack()) {
+        if (isMusicPlaying()) youTubePlayer?.pauseVideo?.();
+        else youTubePlayer?.playVideo?.();
+    } else if (audio.paused) {
         audio.play().catch(() => {
             updateNowPlaying();
         });
@@ -5595,14 +5699,24 @@ let bgMusicInterval = null;
 window.initBgMusic = function () {
     const audio = document.getElementById('bg-music');
     if (!audio) return;
+    const volume = state?.settings?.volMusic ?? musicVolume;
 
-    // Pick initial random track
+    // Esta función se repite al entrar en la cuenta: si ya suena YouTube, no se corta
+    if (isYouTubeTrack()) {
+        applyMusicVolume(volume);
+        setNowPlayingVisibility();
+        return;
+    }
+
+    // Pick initial random track. Al abrir la página siempre se empieza con una canción del juego:
+    // el navegador no deja que YouTube suene solo.
     const savedTrack = parseInt(localStorage.getItem('inafuma_music_track') || '-1');
     if (savedTrack >= 0 && savedTrack < MUSIC_PLAYLIST.length) {
         currentTrackIndex = savedTrack;
     } else {
         currentTrackIndex = pickRandomTrack(-1);
     }
+    while (isYouTubeTrack()) currentTrackIndex = pickRandomTrack(currentTrackIndex);
     if (playedTrackHistoryPosition < 0 || playedTrackHistory[playedTrackHistoryPosition] !== currentTrackIndex) {
         playedTrackHistory = [currentTrackIndex];
         playedTrackHistoryPosition = 0;
@@ -5614,11 +5728,11 @@ window.initBgMusic = function () {
     const savedTime = parseFloat(localStorage.getItem('inafuma_music_time') || '0');
     if (savedTime > 0) audio.currentTime = savedTime;
 
-    audio.volume = (state && state.settings && state.settings.volMusic !== undefined) ? state.settings.volMusic : 0.05;
+    applyMusicVolume(volume);
 
     // When a song ends, pick a different random song and play it immediately
-    audio.removeEventListener('ended', handleTrackEnded);
-    audio.addEventListener('ended', handleTrackEnded);
+    audio.removeEventListener('ended', skipToNextTrack);
+    audio.addEventListener('ended', skipToNextTrack);
     audio.removeEventListener('error', handleBgMusicError);
     audio.addEventListener('error', handleBgMusicError);
     audio.removeEventListener('play', handleBgMusicPlay);
@@ -5643,7 +5757,7 @@ window.initBgMusic = function () {
         audio.play().catch(() => {
             // Autoplay blocked - will start on next user interaction
             const startMusic = () => {
-                audio.play().catch(() => { });
+                if (!isYouTubeTrack()) audio.play().catch(() => { });
                 updateNowPlaying();
                 document.removeEventListener('click', startMusic);
                 document.removeEventListener('keydown', startMusic);
@@ -5677,24 +5791,14 @@ let preloadedNextTrack = null;
 
 function preloadNextTrack() {
     const nextIdx = pickRandomTrack(currentTrackIndex);
+    if (MUSIC_PLAYLIST[nextIdx].youtubeId) {
+        preloadedNextTrack = { index: nextIdx };
+        return;
+    }
     const preload = new Audio();
     preload.src = getSafeAudioSrc(MUSIC_PLAYLIST[nextIdx].src);
     preload.preload = 'auto';
     preloadedNextTrack = { index: nextIdx, audio: preload };
-}
-
-function handleTrackEnded() {
-    const audio = document.getElementById('bg-music');
-    if (!audio) return;
-    currentTrackIndex = getNextTrackIndex();
-    rememberPlayedTrack(currentTrackIndex);
-    audio.src = getSafeAudioSrc(MUSIC_PLAYLIST[currentTrackIndex].src);
-    localStorage.setItem('inafuma_music_track', String(currentTrackIndex));
-    localStorage.setItem('inafuma_music_time', '0');
-    updateNowPlaying();
-    audio.play().catch(() => { });
-    // Preload the next one right away
-    preloadNextTrack();
 }
 
 function handleBgMusicError() {
