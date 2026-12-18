@@ -45,6 +45,8 @@ const io = new Server(server, {
 });
 
 const PORT = process.env.PORT || 3001;
+const HALFTIME_MAX_MS = Number(process.env.HALFTIME_MAX_MS) || 60000; // Si alguien no responde, la 2ª parte empieza sola
+const INVITE_MAX_MS = 60000;
 
 /* =========================================================================
    LOBBY — Cola de espera y emparejamiento
@@ -53,6 +55,8 @@ let waitingNormal = null;        // Jugador esperando en modo Normal
 let waitingRanked = null;        // Jugador esperando en modo Ranked
 const rooms = new Map();          // roomId → { players: [...], matchState }
 const userSockets = new Map();    // uid -> socketId (para amigos y 1vs1)
+const pendingInvites = new Map(); // socketId del que reta -> { targetSocketId, team, timer }
+const GAME_MODES = ['multiplayer-normal', 'multiplayer-ranked'];
 
 function generateRoomId() {
     return 'room_' + Date.now() + '_' + Math.random().toString(36).substring(2, 8);
@@ -101,6 +105,66 @@ function getScorers(roster, lineup) {
 }
 
 /* =========================================================================
+   VALIDACIÓN — No fiarse de lo que envía el navegador
+   ========================================================================= */
+const STAT_KEYS = ['pac', 'sho', 'pas', 'dri', 'def', 'phy', 'sal', 'par', 'saq', 'ref', 'vel', 'posi', 'ovr', 'con', 'morale'];
+const POSITIONS = ['POR', 'DEF', 'MED', 'DEL'];
+
+function cleanText(value, fallback, maxLength = 40) {
+    return typeof value === 'string' && value.trim() ? value.trim().slice(0, maxLength) : fallback;
+}
+
+function cleanBadge(badge) {
+    if (!badge || typeof badge !== 'object') return null;
+    const color = (c, fallback) => /^#[0-9a-f]{3,8}$/i.test(c) ? c : fallback;
+    return {
+        shape: /^shape-[a-z-]+$/.test(badge.shape) ? badge.shape : 'shape-shield',
+        c1: color(badge.c1, '#1e293b'),
+        c2: color(badge.c2, '#0f172a'),
+        pattern: /^[a-z]+$/.test(badge.pattern) ? badge.pattern : 'diagonal'
+    };
+}
+
+function cleanPlayer(p) {
+    const player = {
+        id: p.id,
+        name: cleanText(p.name, 'Jugador', 60),
+        pos: POSITIONS.includes(p.pos) ? p.pos : 'MED',
+        img: typeof p.img === 'string' && !/["'<>\\]/.test(p.img) ? p.img.slice(0, 500) : '',
+        injuryMatches: Number(p.injuryMatches) || 0,
+        suspension: Number(p.suspension) || 0
+    };
+    for (const key of STAT_KEYS) {
+        const value = Number(p[key]);
+        if (p[key] !== undefined && p[key] !== null && Number.isFinite(value)) {
+            player[key] = Math.max(0, Math.min(key === 'con' || key === 'morale' ? 100 : 99, value));
+        }
+    }
+    return player;
+}
+
+/** Devuelve { team } con los 11 titulares ya limpios, o { error } con el motivo. */
+function readTeam(data) {
+    if (!data || !Array.isArray(data.roster) || !Array.isArray(data.lineup)) return { error: 'Faltan los datos del equipo.' };
+    const ids = [...new Set(data.lineup)];
+    const xi = ids.map(id => data.roster.find(p => p && typeof p === 'object' && p.id === id && id != null)).filter(Boolean).map(cleanPlayer);
+    if (data.lineup.length !== 11 || xi.length !== 11) return { error: 'Alineación inválida: necesitas 11 titulares.' };
+    if (xi.some(p => p.injuryMatches > 0)) return { error: 'Alineación inválida: Tienes jugadores lesionados de titulares.' };
+    if (xi.some(p => p.suspension > 0)) return { error: 'Alineación inválida: Tienes jugadores sancionados de titulares.' };
+    const lineup = xi.map(p => p.id);
+    return {
+        team: {
+            teamName: cleanText(data.teamName, 'Equipo'),
+            managerName: cleanText(data.managerName, 'Míster'),
+            roster: xi,
+            lineup,
+            teamOvr: calcTeamOvr(xi, lineup),
+            badge: cleanBadge(data.badge)
+        }
+    };
+}
+
+/* =========================================================================
    NARRATIVA (textos aleatorios de comentario)
    ========================================================================= */
 const COMMENTARY = [
@@ -132,6 +196,7 @@ function runMatchLoop(roomId, targetMinute) {
     if (!room) return;
 
     const ms = room.matchState;
+    if (ms.interval || ms.finished) return; // Nunca dos bucles a la vez
 
     ms.interval = setInterval(() => {
         ms.min += 3;
@@ -155,6 +220,10 @@ function runMatchLoop(roomId, targetMinute) {
                 stats: { ...ms.stats }
             };
 
+            ms.halftime = true;
+            ms.ready = new Set();
+            ms.talked = new Set();
+            ms.halftimeTimer = setTimeout(() => startSecondHalf(roomId), HALFTIME_MAX_MS);
             io.to(roomId).emit('match_halftime', halftimeData);
             return;
         }
@@ -254,7 +323,7 @@ function runMatchLoop(roomId, targetMinute) {
 
         // Cards
         let card = null;
-        if (Math.random() < 0.05) {
+        if (eventType === 'play' && Math.random() < 0.05) { // Sin tapar un gol del mismo minuto
             const cardSide = Math.random() < (ms.stats.aPoss / 100) ? 'home' : 'away'; // El equipo sin balón hace falta
 
             // Elegir jugador sancionado
@@ -277,9 +346,8 @@ function runMatchLoop(roomId, targetMinute) {
                     eventType = 'card';
                     eventText = card.text;
 
-                    // Añadir sanción en el roster del servidor
                     const rosterPlayer = room.players[playerIndex].roster.find(rp => rp.id === playerId);
-                    if (rosterPlayer) rosterPlayer.suspension = 2; // Guardaremos esto al final
+                    if (rosterPlayer) rosterPlayer.suspension = 2; // Expulsado: ya no participa en el partido
 
                 } else {
                     ms.playersCards[matchPlayerKey] = 'yellow';
@@ -287,9 +355,8 @@ function runMatchLoop(roomId, targetMinute) {
                     eventType = 'card';
                     eventText = card.text;
 
-                    const rosterPlayer = room.players[playerIndex].roster.find(rp => rp.id === playerId);
-                    if (rosterPlayer) rosterPlayer.yellowCards = (rosterPlayer.yellowCards || 0) + 1;
                 }
+                ms.cards.push(card);
             }
         }
 
@@ -322,9 +389,111 @@ function runMatchLoop(roomId, targetMinute) {
     }, 800);
 }
 
+function startSecondHalf(roomId) {
+    const room = rooms.get(roomId);
+    if (!room || !room.matchState.halftime) return;
+    room.matchState.halftime = false;
+    clearTimeout(room.matchState.halftimeTimer);
+    io.to(roomId).emit('match_resume', { message: '45\': Arranca la segunda mitad.' });
+    runMatchLoop(roomId, 90);
+}
+
 /* =========================================================================
    FINALIZAR PARTIDO — finishMatch (adaptado de app.js)
    ========================================================================= */
+
+// Recompensas de un jugador según el resultado
+function calcRewards(myGoals, oppGoals) {
+    if (myGoals > oppGoals) return { pts: 3, coins: 5000000, rep: 150, result: 'win', goalsScored: myGoals };
+    if (myGoals === oppGoals) return { pts: 1, coins: 1500000, rep: 50, result: 'draw', goalsScored: myGoals };
+    return { pts: 0, coins: 500000, rep: -10, result: 'loss', goalsScored: myGoals };
+}
+
+/** Un jugador se va a mitad: el otro gana 3-0 (o con su marcador si ya ganaba por más). */
+function finishByWalkover(room, leaverIndex) {
+    const ms = room.matchState;
+    clearInterval(ms.interval);
+    clearTimeout(ms.halftimeTimer);
+    ms.interval = null;
+    ms.finished = true;
+    rooms.delete(room.id);
+
+    const winnerIndex = leaverIndex === 0 ? 1 : 0;
+    const winner = room.players[winnerIndex].socket;
+    if (!winner.connected) return;
+    winner.leave(room.id);
+
+    // Antes del saque inicial no hay premio
+    if (ms.min === 0) {
+        winner.emit('opponent_disconnected', { message: 'Tu rival se ha desconectado antes de empezar el partido.' });
+        return;
+    }
+    const goals = [ms.homeGoals, ms.awayGoals];
+    if (goals[winnerIndex] - goals[leaverIndex] < 3) {
+        goals[winnerIndex] = 3;
+        goals[leaverIndex] = 0;
+    }
+    const side = winnerIndex === 0 ? 'home' : 'away';
+    winner.emit('match_result', {
+        homeGoals: goals[0],
+        awayGoals: goals[1],
+        homeName: room.players[0].teamName,
+        awayName: room.players[1].teamName,
+        stats: { ...ms.stats },
+        walkover: true,
+        friendly: room.friendly,
+        you: side,
+        yourRewards: calcRewards(goals[winnerIndex], goals[leaverIndex]),
+        yourCards: ms.cards.filter(c => c.side === side)
+    });
+}
+
+/** Crea la sala, avisa a los dos jugadores y arranca la primera parte. */
+function startRoom(home, away, mode) {
+    const roomId = generateRoomId();
+    const ovrEdge = (home.teamOvr - away.teamOvr) * 0.003;
+    const room = {
+        id: roomId,
+        players: [home, away],  // [0] = home, [1] = away
+        friendly: mode === 'friendly',
+        matchState: {
+            homeGoals: 0,
+            awayGoals: 0,
+            min: 0,
+            homeProb: Math.max(0.005, 0.08 + ovrEdge),
+            awayProb: Math.max(0.005, 0.08 - ovrEdge),
+            interval: null,
+            cards: [],
+            stats: { hPoss: 50, aPoss: 50, hShots: 0, aShots: 0, hSot: 0, aSot: 0, hCorners: 0, aCorners: 0, hXG: 0, aXG: 0 }
+        }
+    };
+    rooms.set(roomId, room);
+
+    const displayRoster = roster => roster.map(p => ({ id: p.id, name: p.name, pos: p.pos, ovr: p.ovr || calcPlayerOVR(p), img: p.img }));
+    [[home, away, 'home'], [away, home, 'away']].forEach(([me, opponent, side]) => {
+        me.socket.join(roomId);
+        me.socket.emit('match_start', {
+            roomId,
+            mode,
+            you: side,
+            homeName: home.teamName,
+            awayName: away.teamName,
+            homeOvr: home.teamOvr,
+            awayOvr: away.teamOvr,
+            opponentBadge: opponent.badge,
+            opponentRoster: displayRoster(opponent.roster),
+            opponentLineup: opponent.lineup
+        });
+    });
+    console.log(`⚽ ¡PARTIDO CREADO! ${home.teamName} vs ${away.teamName} [Sala: ${roomId}]`);
+
+    // Arrancar primera parte tras 3 segundos de cortesía
+    setTimeout(() => {
+        if (!rooms.has(roomId)) return;
+        io.to(roomId).emit('match_kickoff', { message: '¡El árbitro señala el inicio del partido!' });
+        runMatchLoop(roomId, 45);
+    }, 3000);
+}
 
 function finishMatch(roomId) {
     const room = rooms.get(roomId);
@@ -335,25 +504,8 @@ function finishMatch(roomId) {
     const homeG = ms.homeGoals;
     const awayG = ms.awayGoals;
 
-    // Calcular recompensas para cada jugador
-    function calcRewards(myGoals, oppGoals) {
-        let pts = 0, coins = 0, rep = 0, result = '';
-        if (myGoals > oppGoals) {
-            pts = 3; coins = 5000000; rep = 150; result = 'win';
-        } else if (myGoals === oppGoals) {
-            pts = 1; coins = 1500000; rep = 50; result = 'draw';
-        } else {
-            pts = 0; coins = 500000; rep = -10; result = 'loss';
-        }
-        return { pts, coins, rep, result, goalsScored: myGoals };
-    }
-
     const homeRewards = calcRewards(homeG, awayG);
     const awayRewards = calcRewards(awayG, homeG);
-
-    // Devolver también el estado de las tarjetas (Roster actualizado) para guardarlo en cliente
-    const homeRosterUpdates = room.players[0].roster.filter(p => p.suspension || p.yellowCards).map(p => ({ id: p.id, suspension: p.suspension, yellowCards: p.yellowCards }));
-    const awayRosterUpdates = room.players[1].roster.filter(p => p.suspension || p.yellowCards).map(p => ({ id: p.id, suspension: p.suspension, yellowCards: p.yellowCards }));
 
     const endData = {
         homeGoals: homeG,
@@ -363,8 +515,7 @@ function finishMatch(roomId) {
         stats: { ...ms.stats },
         homeRewards: homeRewards,
         awayRewards: awayRewards,
-        homeRosterUpdates: homeRosterUpdates,
-        awayRosterUpdates: awayRosterUpdates
+        friendly: room.friendly
     };
 
     // Emitir a ambos jugadores
@@ -378,7 +529,8 @@ function finishMatch(roomId) {
         homeSocket.emit('match_result', {
             ...endData,
             you: 'home',
-            yourRewards: homeRewards
+            yourRewards: homeRewards,
+            yourCards: ms.cards.filter(c => c.side === 'home')
         });
     }
 
@@ -386,348 +538,183 @@ function finishMatch(roomId) {
         awaySocket.emit('match_result', {
             ...endData,
             you: 'away',
-            yourRewards: awayRewards
+            yourRewards: awayRewards,
+            yourCards: ms.cards.filter(c => c.side === 'away')
         });
     }
 
-    // Limpiar la sala después de un breve retraso
-    setTimeout(() => {
-        rooms.delete(roomId);
-    }, 5000);
+    // Cerrar la sala
+    room.players.forEach(p => p.socket.leave(roomId));
+    rooms.delete(roomId);
 }
 
 /* =========================================================================
    SOCKET.IO — Conexiones y eventos
    ========================================================================= */
 
+function isPlaying(socketId) {
+    for (const room of rooms.values()) {
+        if (room.players.some(p => p.socketId === socketId)) return true;
+    }
+    return false;
+}
+
+function leaveQueues(socketId) {
+    if (waitingNormal && waitingNormal.socketId === socketId) waitingNormal = null;
+    if (waitingRanked && waitingRanked.socketId === socketId) waitingRanked = null;
+}
+
+/** Anula el reto que había enviado este jugador y avisa al retado. */
+function cancelInvite(socketId) {
+    const invite = pendingInvites.get(socketId);
+    if (!invite) return;
+    clearTimeout(invite.timer);
+    pendingInvites.delete(socketId);
+    io.to(invite.targetSocketId).emit('invite_cancelled');
+}
+
 io.on('connection', (socket) => {
     console.log(`🟢 Jugador conectado: ${socket.id}`);
 
+    // Un mensaje mal formado de un cliente no debe tirar el servidor para todos
+    const on = (event, handler) => socket.on(event, (data) => {
+        try {
+            handler(data && typeof data === 'object' ? data : {});
+        } catch (err) {
+            console.error(`Error al procesar "${event}":`, err);
+            socket.emit('match_error', { message: 'El servidor no ha podido procesar la petición.' });
+        }
+    });
+
     // Registro de UID para sistema de amigos y 1vs1 privado
-    socket.on('register_user', (data) => {
-        if (data && data.uid) {
-            userSockets.set(data.uid, socket.id);
-            socket.uid = data.uid; // Guardar en el socket para limpieza
-            console.log(`👤 Usuario registrado: ${data.username} (${data.uid}) -> ${socket.id}`);
-        }
+    on('register_user', (data) => {
+        if (typeof data.uid !== 'string' || !data.uid) return;
+        userSockets.set(data.uid, socket.id);
+        socket.uid = data.uid; // Guardar en el socket para limpieza
     });
 
-    // Envío de invitación a un amigo
-    socket.on('invite_friend', (data) => {
-        // data: { targetUid, senderName, senderOvr }
+    // Reto a un amigo: { targetUid, senderName, team }
+    on('invite_friend', (data) => {
+        const refuse = message => socket.emit('invite_response', { accepted: false, message });
+        const { team, error } = readTeam(data.team);
+        if (error) return refuse(error);
+
         const targetSocketId = userSockets.get(data.targetUid);
-        if (targetSocketId) {
-            io.to(targetSocketId).emit('receive_invite', {
-                fromSocketId: socket.id,
-                senderName: data.senderName,
-                senderOvr: data.senderOvr
-            });
-            console.log(`📧 Invitación 1v1 de ${data.senderName} enviada a UID ${data.targetUid}`);
-        } else {
-            socket.emit('invite_response', { accepted: false, message: "El jugador no está online." });
-        }
+        if (!targetSocketId || targetSocketId === socket.id) return refuse('El jugador no está online.');
+        if (isPlaying(socket.id) || isPlaying(targetSocketId)) return refuse('El jugador está en un partido.');
+
+        cancelInvite(socket.id);
+        const timer = setTimeout(() => {
+            cancelInvite(socket.id);
+            refuse('Tu amigo no ha respondido al reto.');
+        }, INVITE_MAX_MS);
+        pendingInvites.set(socket.id, { targetSocketId, team, timer });
+        io.to(targetSocketId).emit('receive_invite', { fromSocketId: socket.id, senderName: cleanText(data.senderName, 'Un amigo') });
     });
 
-    // Respuesta a invitación (aceptar/rechazar)
-    socket.on('respond_invite', (data) => {
-        // data: { accepted, targetSocketId, senderName }
-        if (data.accepted) {
-            const roomId = generateRoomId();
-            const opponentSocket = io.sockets.sockets.get(data.targetSocketId);
+    on('cancel_invite', () => cancelInvite(socket.id));
 
-            if (opponentSocket) {
-                // Unir a ambos a la sala
-                socket.join(roomId);
-                opponentSocket.join(roomId);
-
-                // Crear el estado del partido (similar a lobby pero privado)
-                // Usaremos datos simplificados para el inicio rápido
-                const room = {
-                    id: roomId,
-                    players: [
-                        { socket: opponentSocket, socketId: opponentSocket.id, teamName: "Rival", roster: [], lineup: [], teamOvr: 80 },
-                        { socket: socket, socketId: socket.id, teamName: data.senderName, roster: [], lineup: [], teamOvr: 80 }
-                    ],
-                    matchState: {
-                        homeGoals: 0,
-                        awayGoals: 0,
-                        min: 0,
-                        homeProb: 0.1,
-                        awayProb: 0.1,
-                        interval: null,
-                        stats: { hPoss: 50, aPoss: 50, hShots: 0, aShots: 0, hSot: 0, aSot: 0, hCorners: 0, aCorners: 0, hXG: 0, aXG: 0 }
-                    }
-                };
-                rooms.set(roomId, room);
-
-                // Notificar inicio
-                opponentSocket.emit('private_match_start', { room: roomId, isPlayer1: true, opponentName: data.senderName });
-                socket.emit('private_match_start', { room: roomId, isPlayer1: false, opponentName: "Míster" });
-
-                console.log(`⚔️ Partido privado iniciado: ${roomId}`);
-            }
-        } else {
-            io.to(data.targetSocketId).emit('invite_response', { accepted: false, message: "El jugador ha rechazado la invitación." });
+    // Respuesta a un reto: { accepted, busy, targetSocketId, team }
+    on('respond_invite', (data) => {
+        const invite = pendingInvites.get(data.targetSocketId);
+        if (!invite || invite.targetSocketId !== socket.id) {
+            if (data.accepted) socket.emit('match_error', { message: 'El reto ya no está disponible.' });
+            return;
         }
+        clearTimeout(invite.timer);
+        pendingInvites.delete(data.targetSocketId);
+
+        const challenger = io.sockets.sockets.get(data.targetSocketId);
+        if (!data.accepted) {
+            if (challenger) challenger.emit('invite_response', { accepted: false, message: data.busy ? 'El jugador está ocupado en otro partido.' : 'El jugador ha rechazado la invitación.' });
+            return;
+        }
+        const { team, error } = readTeam(data.team);
+        if (error || !challenger || isPlaying(socket.id) || isPlaying(challenger.id)) {
+            socket.emit('match_error', { message: error || 'El reto ya no está disponible.' });
+            if (challenger) challenger.emit('invite_response', { accepted: false, message: 'No se ha podido empezar el partido.' });
+            return;
+        }
+        leaveQueues(socket.id);
+        leaveQueues(challenger.id);
+        cancelInvite(socket.id);
+        startRoom({ ...invite.team, socket: challenger, socketId: challenger.id }, { ...team, socket, socketId: socket.id }, 'friendly');
     });
 
     /**
-     * join_lobby — El cliente envía sus datos de equipo para entrar al lobby.
-     * Payload esperado:
-     * {
-     *   teamName: string,
-     *   managerName: string,
-     *   roster: [...],       // array de jugadores
-     *   lineup: [...],       // array de 11 IDs
-     *   teamOvr: number      // (opcional, se recalcula en servidor)
-     *   mode: string         // 'multiplayer-normal' o 'multiplayer-ranked'
-     * }
+     * join_lobby — El cliente envía sus datos de equipo para buscar rival.
+     * { teamName, managerName, roster, lineup (11 IDs), badge, mode }
      */
-    socket.on('join_lobby', (data) => {
-        const mode = data.mode || 'multiplayer-normal';
-        console.log(`🎮 ${data.teamName || 'Equipo desconocido'} busca rival en modo: ${mode}...`);
+    on('join_lobby', (data) => {
+        if (isPlaying(socket.id)) return;
+        const mode = GAME_MODES.includes(data.mode) ? data.mode : 'multiplayer-normal';
+        const { team, error } = readTeam(data);
+        if (error) return socket.emit('match_error', { message: error });
 
-        // Validate for injured players in lineup
-        if (data.roster && data.lineup) {
-            const hasInjured = data.lineup.some(id => {
-                if (!id) return false;
-                const p = data.roster.find(x => x.id === id);
-                return p && p.injuryMatches && p.injuryMatches > 0;
-            });
-            if (hasInjured) {
-                console.log(`❌ ${data.teamName} intentó jugar con lesionados.`);
-                socket.emit('match_error', { message: 'Alineación inválida: Tienes jugadores lesionados de titulares.' });
-                return;
-            }
-        }
+        leaveQueues(socket.id);
+        cancelInvite(socket.id);
+        const player = { ...team, socket, socketId: socket.id };
+        const ranked = mode === 'multiplayer-ranked';
+        const opponent = ranked ? waitingRanked : waitingNormal;
 
-        // Calcular OVR del servidor (no confiar en el cliente)
-        const teamOvr = data.roster && data.lineup
-            ? calcTeamOvr(data.roster, data.lineup)
-            : data.teamOvr || 50;
-
-        const playerInfo = {
-            socket: socket,
-            socketId: socket.id,
-            teamName: data.teamName || 'Equipo',
-            managerName: data.managerName || 'Míster',
-            roster: data.roster || [],
-            lineup: data.lineup || [],
-            teamOvr: teamOvr,
-            badge: data.badge || null,
-            mode: mode
-        };
-
-        let opponent = null;
-        let waitingQueue = null;
-
-        if (mode === 'multiplayer-ranked') {
-            waitingQueue = waitingRanked;
-        } else { // Default to normal
-            waitingQueue = waitingNormal;
-        }
-
-        // ¿Hay alguien esperando en la cola correcta?
-        if (waitingQueue && waitingQueue.socketId !== socket.id) {
-            // ¡Emparejamiento!
-            const roomId = generateRoomId();
-            opponent = waitingQueue;
-
-            // Clear the appropriate queue
-            if (mode === 'multiplayer-ranked') {
-                waitingRanked = null;
-            } else {
-                waitingNormal = null;
-            }
-
-            // Crear sala
-            const room = {
-                id: roomId,
-                players: [opponent, playerInfo],  // [0] = home, [1] = away
-                matchState: null
-            };
-
-            // Unir ambos sockets a la sala de Socket.io
-            opponent.socket.join(roomId);
-            socket.join(roomId);
-
-            // Inicializar estado del partido
-            const homeOvr = opponent.teamOvr;
-            const awayOvr = playerInfo.teamOvr;
-
-            room.matchState = {
-                homeGoals: 0,
-                awayGoals: 0,
-                min: 0,
-                homeProb: 0.08 + ((homeOvr - awayOvr) * 0.003),
-                awayProb: 0.08 - ((homeOvr - awayOvr) * 0.003),
-                interval: null,
-                talkMod: 0,
-                stats: { hPoss: 50, aPoss: 50, hShots: 0, aShots: 0, hSot: 0, aSot: 0, hCorners: 0, aCorners: 0, hXG: 0, aXG: 0 }
-            };
-
-            rooms.set(roomId, room);
-
-            console.log(`⚽ ¡PARTIDO CREADO! ${opponent.teamName} vs ${playerInfo.teamName} [Sala: ${roomId}]`);
-
-            // Sanitize roster for transmission (strip socket references, send only display data)
-            function sanitizeRoster(roster) {
-                return (roster || []).map(p => ({ id: p.id, name: p.name, pos: p.pos, ovr: p.ovr || calcPlayerOVR(p), img: p.img || '' }));
-            }
-
-            // Notificar a ambos
-            opponent.socket.emit('match_start', {
-                roomId: roomId,
-                you: 'home',
-                homeName: opponent.teamName,
-                awayName: playerInfo.teamName,
-                homeOvr: homeOvr,
-                awayOvr: awayOvr,
-                opponentBadge: playerInfo.badge,
-                opponentRoster: sanitizeRoster(playerInfo.roster),
-                opponentLineup: playerInfo.lineup
-            });
-
-            socket.emit('match_start', {
-                roomId: roomId,
-                you: 'away',
-                homeName: opponent.teamName,
-                awayName: playerInfo.teamName,
-                homeOvr: homeOvr,
-                awayOvr: awayOvr,
-                opponentBadge: opponent.badge,
-                opponentRoster: sanitizeRoster(opponent.roster),
-                opponentLineup: opponent.lineup
-            });
-
-            // Arrancar primera parte tras 3 segundos de cortesía
-            setTimeout(() => {
-                if (rooms.has(roomId)) {
-                    io.to(roomId).emit('match_kickoff', { message: '¡El árbitro señala el inicio del partido!' });
-                    runMatchLoop(roomId, 45);
-                }
-            }, 3000);
-
+        if (opponent && opponent.socket.connected) {
+            if (ranked) waitingRanked = null; else waitingNormal = null;
+            startRoom(opponent, player, mode);
         } else {
-            // Poner en cola de espera en la cola correspondiente
-            if (mode === 'multiplayer-ranked') {
-                waitingRanked = playerInfo;
-            } else {
-                waitingNormal = playerInfo;
-            }
+            if (ranked) waitingRanked = player; else waitingNormal = player;
             socket.emit('lobby_waiting', { message: 'Esperando rival... Eres el primero en la sala.' });
-            console.log(`⏳ ${playerInfo.teamName} en cola de espera (${mode}).`);
+            console.log(`⏳ ${player.teamName} en cola de espera (${mode}).`);
         }
     });
 
-    /**
-     * match_halftime_action — El jugador elige acción de descanso.
-     * Payload: { roomId, action: 'animar' | 'bronca' }
-     */
-    socket.on('match_halftime_action', (data) => {
-        const room = rooms.get(data.roomId);
-        if (!room) return;
+    // Sala en descanso en la que juega este socket, o null
+    function getHalftimeRoom(roomId) {
+        const room = rooms.get(roomId);
+        if (!room || !room.matchState.halftime) return null;
+        return room.players.some(p => p.socketId === socket.id) ? room : null;
+    }
 
+    // Charla del descanso (una por jugador): { roomId, action: 'animar' | 'bronca' }
+    on('match_halftime_action', (data) => {
+        const room = getHalftimeRoom(data.roomId);
+        if (!room || !['animar', 'bronca'].includes(data.action)) return;
         const ms = room.matchState;
-        const isHome = room.players[0].socketId === socket.id;
+        if (ms.talked.has(socket.id)) return;
+        ms.talked.add(socket.id);
 
-        if (data.action === 'animar') {
-            if (isHome) ms.homeProb += 0.01;
-            else ms.awayProb += 0.01;
-            socket.emit('halftime_response', { message: 'Tu equipo sale motivado para la 2ª parte.' });
-        } else if (data.action === 'bronca') {
-            if (Math.random() < 0.6) {
-                if (isHome) ms.homeProb += 0.02;
-                else ms.awayProb += 0.02;
-                socket.emit('halftime_response', { message: '¡La bronca ha funcionado! Mayor empuje ofensivo.' });
-            } else {
-                if (isHome) ms.homeProb -= 0.01;
-                else ms.awayProb -= 0.01;
-                socket.emit('halftime_response', { message: 'Los jugadores se ponen nerviosos tras los gritos.' });
-            }
+        let change = 0.01;
+        let message = 'Tu equipo sale motivado para la 2ª parte.';
+        if (data.action === 'bronca') {
+            const works = Math.random() < 0.6;
+            change = works ? 0.02 : -0.01;
+            message = works ? '¡La bronca ha funcionado! Mayor empuje ofensivo.' : 'Los jugadores se ponen nerviosos tras los gritos.';
         }
-
-        // Comprobar si ambos jugadores ya eligieron (simplificado: reanudar al recibir cualquier acción)
-        if (!ms.halftimeReady) {
-            ms.halftimeReady = true;
-        } else {
-            // Ambos listos → reanudar
-            ms.halftimeReady = false;
-            io.to(data.roomId).emit('match_resume', { message: '45\': Arranca la segunda mitad.' });
-            runMatchLoop(data.roomId, 90);
-        }
+        const key = room.players[0].socketId === socket.id ? 'homeProb' : 'awayProb';
+        ms[key] = Math.max(0.005, ms[key] + change);
+        socket.emit('halftime_response', { message });
     });
 
-    /**
-     * resume_match — Pide reanudar la 2ª parte directamente (sin acción de descanso).
-     */
-    socket.on('resume_match', (data) => {
-        const room = rooms.get(data.roomId);
+    // Listo para la 2ª parte: empieza cuando lo están los dos
+    on('resume_match', (data) => {
+        const room = getHalftimeRoom(data.roomId);
         if (!room) return;
-
-        const ms = room.matchState;
-
-        if (!ms.halftimeReady) {
-            ms.halftimeReady = true;
-            socket.emit('halftime_response', { message: 'Esperando a que el rival esté listo...' });
-        } else {
-            ms.halftimeReady = false;
-            io.to(data.roomId).emit('match_resume', { message: '45\': Arranca la segunda mitad.' });
-            runMatchLoop(data.roomId, 90);
-        }
+        room.matchState.ready.add(socket.id);
+        if (room.matchState.ready.size >= room.players.length) return startSecondHalf(room.id);
+        socket.emit('halftime_response', { ready: true, message: 'Esperando a que el rival esté listo...' });
     });
 
     // ---- Desconexión ----
     socket.on('disconnect', () => {
         console.log(`🔴 Jugador desconectado: ${socket.id}`);
+        leaveQueues(socket.id);
+        cancelInvite(socket.id);
 
-        // Si estaba en cola de espera, sacarlo
-        if (waitingNormal && waitingNormal.socketId === socket.id) {
-            waitingNormal = null;
-            console.log('   ↳ Eliminado de la cola de espera Normal.');
-            return;
-        }
-        if (waitingRanked && waitingRanked.socketId === socket.id) {
-            waitingRanked = null;
-            console.log('   ↳ Eliminado de la cola de espera Ranked.');
-            return;
-        }
+        // Solo si no se ha vuelto a conectar ya con otro socket
+        if (socket.uid && userSockets.get(socket.uid) === socket.id) userSockets.delete(socket.uid);
 
-        // Limpiar registro de usuario
-        if (socket.uid) {
-            userSockets.delete(socket.uid);
-            console.log(`👤 Usuario desregistrado: UID ${socket.uid}`);
-        }
-
-        // Si estaba en un partido, notificar al rival
-        for (const [roomId, room] of rooms) {
-            const playerIndex = room.players.findIndex(p => p.socketId === socket.id);
-            if (playerIndex !== -1) {
-                // Si el partido ya terminó, solo limpiar la sala sin notificar abandono
-                if (room.matchState && room.matchState.finished) {
-                    rooms.delete(roomId);
-                    console.log(`   ↳ Sala ${roomId} cerrada (partido ya finalizado).`);
-                    break;
-                }
-
-                // Limpiar intervalo
-                if (room.matchState && room.matchState.interval) {
-                    clearInterval(room.matchState.interval);
-                }
-
-                const opponentIndex = playerIndex === 0 ? 1 : 0;
-                const opponentSocket = room.players[opponentIndex].socket;
-
-                if (opponentSocket && opponentSocket.connected) {
-                    opponentSocket.emit('opponent_disconnected', {
-                        message: 'Tu rival se ha desconectado. Has ganado por incomparecencia.'
-                    });
-                }
-
-                rooms.delete(roomId);
-                console.log(`   ↳ Sala ${roomId} cerrada por abandono.`);
-                break;
-            }
+        for (const room of [...rooms.values()]) {
+            const leaverIndex = room.players.findIndex(p => p.socketId === socket.id);
+            if (leaverIndex !== -1) finishByWalkover(room, leaverIndex);
         }
     });
 });
