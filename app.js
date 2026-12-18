@@ -170,10 +170,26 @@ window.onerror = function(msg, url, lineNo, columnNo, error) {
 function getAvatar(name) { return `https://ui-avatars.com/api/?name=${encodeURIComponent(name)}&background=random&color=fff&bold=true`; }
 function escapeHTML(str) {
     if (!str || typeof str !== 'string') return str;
-    const p = document.createElement('p');
-    p.textContent = str;
-    return p.innerHTML;
+    // Las comillas también: así el texto es seguro dentro de atributos HTML
+    const entities = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+    return str.replace(/[&<>"']/g, c => entities[c]);
 }
+
+function formatM(num) {
+    return num >= 1000000 ? (num / 1000000).toFixed(1) + 'M' : num.toLocaleString();
+}
+
+// Para buscar sin tener en cuenta mayúsculas ni acentos
+function normalizeSearch(text) {
+    return text.trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+}
+
+const MAX_ATTRIBUTE = 99;
+const TRAINABLE_ATTRIBUTES = ['pac', 'sho', 'pas', 'def', 'phy', 'sal', 'par', 'saq', 'ref', 'vel', 'posi'];
+const clampAttributes = p => TRAINABLE_ATTRIBUTES.forEach(key => { if (p[key] > MAX_ATTRIBUTE) p[key] = MAX_ATTRIBUTE; });
+
+// Media (OVR) de un jugador: la misma en plantilla, sobres y partidos
+const getPlayerOVR = p => Number.isFinite(p.ovr) ? p.ovr : calcPlayerOVR(p);
 
 function getAuthUsername(rawName) {
     if (!rawName || typeof rawName !== 'string') return '';
@@ -1185,7 +1201,7 @@ PLAYERS_DB.forEach(p => {
 
 // Immutable lookup indexes are built once; roster ownership is checked per render.
 const PLAYERS_BY_ID = new Map(PLAYERS_DB.map(player => [player.id, player]));
-const PLAYER_SEARCH_INDEX = new Map(PLAYERS_DB.map(player => [player.id, player.name.toLowerCase()]));
+const PLAYER_SEARCH_INDEX = new Map(PLAYERS_DB.map(player => [player.id, normalizeSearch(player.name)]));
 const PLAYERS_BY_POSITION = new Map();
 PLAYERS_DB.forEach(player => {
     const positionPlayers = PLAYERS_BY_POSITION.get(player.pos) || [];
@@ -1356,6 +1372,7 @@ function cleanState(s) {
         if (p.con === undefined) p.con = 100;
         if (p.morale === undefined) p.morale = 100;
         if (p.injuryMatches === undefined) p.injuryMatches = 0;
+        clampAttributes(p);
     });
 
     if (emptyRoster || !Array.isArray(s.lineup) || s.lineup.length !== 11) {
@@ -1598,7 +1615,7 @@ document.getElementById('setup-form').addEventListener('submit', (e) => {
     };
     state.league = initLeague();
 
-    // Initialize empty roster â€” will be filled by starter pack
+    // Initialize empty roster — will be filled by starter pack
     state.roster = [];
     state.lineup = [];
 
@@ -1712,7 +1729,7 @@ window.showSubpage = function (id) {
         document.getElementById('stat-losses').textContent = state.stats.losses;
     }
     // Ranked
-    if (document.getElementById('comp-rank-name')) {
+    if (state && state.competitive && document.getElementById('comp-rank-name')) {
         document.getElementById('comp-rank-name').textContent = `${state.competitive.rank} ${'I'.repeat(state.competitive.subrank)}`;
         document.getElementById('comp-rank-points-text').textContent = `${state.competitive.points} / 100 PTS`;
         document.getElementById('comp-rank-progress-bar').style.width = `${state.competitive.points}%`;
@@ -1751,7 +1768,7 @@ window.showSubpage = function (id) {
                         <div class="flex items-center gap-4">
                             <div class="font-bold ${resultClass} text-xs w-20">${resultText}</div>
                             <div class="text-white font-gaming text-sm">${match.myGoals} - ${match.oppGoals}</div>
-                            <div class="text-slate-400 text-xs truncate max-w-[120px] md:max-w-[200px]">vs ${match.opponentName}</div>
+                            <div class="text-slate-400 text-xs truncate max-w-[120px] md:max-w-[200px]">vs ${escapeHTML(match.opponentName)}</div>
                         </div>
                         <div class="text-right flex flex-col items-end">
                             <div class="font-bold text-sm ${pointsClass}">${pointsSign}${match.pointsChange} PTS</div>
@@ -1806,19 +1823,19 @@ window.selectGameMode = function (mode) {
     document.querySelectorAll('.view-section').forEach(el => el.classList.add('hidden'));
 
     if (mode === 'local') {
-        // Modo carrera contra IA â€” iniciar partido directamente
+        // Modo carrera contra IA — iniciar partido directamente
         document.getElementById('app-layout').classList.remove('hidden');
         updateUI();
         startMatch();
     } else if (mode === 'multiplayer-normal' || mode === 'multiplayer-ranked') {
-        // Modo PvP â€” conectar al servidor y buscar rival
+        // Modo PvP — conectar al servidor y buscar rival
         document.getElementById('app-layout').classList.remove('hidden');
         startMultiplayerSearch(mode);
     }
 }
 
 /* =========================================================================
-   MULTIPLAYER â€” Cliente Socket.io
+   MULTIPLAYER — Cliente Socket.io
    ========================================================================= */
 const PVP_SERVER_URL = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1'
     ? 'http://localhost:3001'
@@ -2190,8 +2207,8 @@ function bindPvpMatchEvents(pvpSocket) {
             document.getElementById('pvp-away-shield').innerHTML = getBadgeHTML(data.awayName, myBadge.shape, myBadge.c1, myBadge.c2, 'w-8 h-10 text-[8px]', myBadge.pattern);
         }
 
-        // Render formation panels â€” use real opponent roster if available from server
-        const myPlayers = getStartingXI().map(p => ({ name: p.name, pos: p.pos, ovr: calcPlayerOVR(p), img: p.img || '' }));
+        // Render formation panels — use real opponent roster if available from server
+        const myPlayers = getStartingXI().map(p => ({ name: p.name, pos: p.pos, ovr: getPlayerOVR(p), img: p.img || '' }));
         let oppPlayers;
         if (data.opponentRoster && data.opponentRoster.length > 0) {
             // Use real opponent roster sent by server (with lineup filter if available)
@@ -2301,10 +2318,10 @@ function bindPvpMatchEvents(pvpSocket) {
         const logDiv = document.getElementById('pvp-match-narrative');
         logDiv.innerHTML += `<div class="mt-4"><strong class="text-yellow-400 font-bold">${data.narrative}</strong></div>`;
         logDiv.scrollTop = logDiv.scrollHeight;
-        pvpMatchState.events.push({ min: 45, icon: 'â±', text: 'Descanso', side: 'home' });
+        pvpMatchState.events.push({ min: 45, icon: '⏱', text: 'Descanso', side: 'home' });
         pvpRenderMatchEvents('home');
         const dugNarr = document.getElementById('pvp-fm-dugout-narrative');
-        if (dugNarr) dugNarr.innerHTML = '<div class="text-yellow-400 text-[10px] font-bold">Medio tiempo â€” elige tus acciones en el dugout.</div>';
+        if (dugNarr) dugNarr.innerHTML = '<div class="text-yellow-400 text-[10px] font-bold">Medio tiempo — elige tus acciones en el dugout.</div>';
     });
 
     pvpSocket.on('halftime_response', (data) => {
@@ -2488,13 +2505,13 @@ window.pvpGoToTactics = function () {
     switchTab('tactics');
 
     const topBtn = document.getElementById('top-continue-btn');
-    topBtn.innerHTML = 'VOLVER AL PARTIDO â±';
+    topBtn.innerHTML = 'VOLVER AL PARTIDO ⏱';
     topBtn.className = "btn-continue shadow-lg bg-yellow-600";
     topBtn.onclick = function () {
         document.getElementById('app-layout').classList.add('hidden');
         document.getElementById('pvp-match-modal').classList.remove('hidden');
         setNowPlayingVisibility();
-        topBtn.innerHTML = 'CONTINUAR â­';
+        topBtn.innerHTML = 'CONTINUAR ⏭';
         topBtn.className = "btn-continue shadow-lg";
         topBtn.onclick = startMatch;
     };
@@ -2609,7 +2626,7 @@ function getStartingXI() {
 function getTeamOvr() {
     const xi = getStartingXI();
     if (xi.length === 0) return 0;
-    const sum = xi.reduce((acc, p) => acc + calcPlayerOVR(p), 0);
+    const sum = xi.reduce((acc, p) => acc + getPlayerOVR(p), 0);
     return Math.round(sum / xi.length);
 }
 
@@ -2708,12 +2725,12 @@ function updateUI() {
             } else {
                 // En el futuro, renderizar historial aquí
                 histContainer.innerHTML = '';
-                state.competitive.history.slice(-5).reverse().forEach(match => {
+                state.competitive.history.slice(0, 5).forEach(match => {
                     let resultClass = match.result === 'win' ? 'text-green-500' : (match.result === 'loss' ? 'text-red-500' : 'text-gray-400');
                     histContainer.innerHTML += `
                         <div class="flex justify-between items-center w-full p-2 bg-[#0b1628] rounded border border-[#313145]">
                             <span class="${resultClass} font-bold w-12 text-left">${match.result === 'win' ? 'V' : (match.result === 'loss' ? 'D' : 'E')}</span>
-                            <span class="flex-1 text-white">${match.opponent}</span>
+                            <span class="flex-1 text-white">${escapeHTML(match.opponentName || 'Rival')}</span>
                             <span class="text-yellow-400 font-mono w-16 text-right">${match.pointsChange > 0 ? '+' : ''}${match.pointsChange}</span>
                         </div>
                     `;
@@ -2767,7 +2784,7 @@ window.renderSeasonTab = function () {
     const list = document.getElementById('season-results-list');
     if (!selector || !list) return;
 
-    if (selector.options.length === 0 || selector.options.length < state.stats.matchday - 1) {
+    if (selector.options.length !== state.stats.matchday - 1) {
         selector.innerHTML = '';
         for (let i = 1; i < state.stats.matchday; i++) {
             selector.innerHTML += `<option value="${i}">Jornada ${i}</option>`;
@@ -2809,6 +2826,7 @@ window.renderBetTab = function () {
     selMatch.innerHTML = '';
     if (state.nextFixtures) {
         state.nextFixtures.forEach((fix, index) => {
+            if (fix.isUserMatch) return; // No se puede apostar en el partido propio
             selMatch.innerHTML += `<option value="${index}">${fix.home} vs ${fix.away}</option>`;
         });
     }
@@ -2819,7 +2837,7 @@ window.renderBetTab = function () {
     if (state.betHistory && state.betHistory.length > 0) {
         state.betHistory.slice(-10).reverse().forEach(bet => {
             let currText = bet.currency === 'coins' ? '€ Club' : 'Premium';
-            let resultIcon = bet.result === 'exact' ? 'âœ… EXACTO' : bet.result === 'winner' ? 'âœ… GANADOR' : 'âŒ FALLO';
+            let resultIcon = bet.result === 'exact' ? '✅ EXACTO' : bet.result === 'winner' ? '✅ GANADOR' : '❌ FALLO';
             let resultColor = bet.result === 'fail' ? 'red' : 'green';
             listBets.innerHTML += `
             <div class="bg-[#111119] border border-slate-600/50 p-3 rounded flex justify-between items-center opacity-80">
@@ -2849,7 +2867,7 @@ window.renderBetTab = function () {
         listBets.innerHTML = `
         <div class="bg-[#111119] border border-yellow-500/50 p-3 rounded flex justify-between items-center">
             <div>
-                <div class="text-[10px] text-yellow-400 font-bold mb-1 uppercase">â³ Boleto en Curso</div>
+                <div class="text-[10px] text-yellow-400 font-bold mb-1 uppercase">⏳ Boleto en Curso</div>
                 <div class="text-xs text-white">${bet.home} vs ${bet.away}</div>
                 <div class="text-[10px] text-slate-400 mt-1">Pronóstico: <span class="text-white font-bold bg-slate-800 px-2 py-0.5 rounded">${bet.hG} - ${bet.aG}</span></div>
             </div>
@@ -2869,14 +2887,16 @@ window.placeBet = function () {
     const amount = parseInt(document.getElementById('bet-amount').value);
     const currency = document.getElementById('bet-currency').value;
 
-    if (isNaN(hG) || isNaN(aG) || isNaN(amount) || amount < 10) return showAlert("Introduce datos válidos. Mínimo 10 de apuesta.");
+    const fixture = state.nextFixtures && state.nextFixtures[matchIdx];
+    if (!fixture || fixture.isUserMatch) return showAlert("Elige un partido de otros equipos para apostar.");
+    const validGoals = g => Number.isInteger(g) && g >= 0 && g <= 15;
+    if (!validGoals(hG) || !validGoals(aG) || isNaN(amount) || amount < 10) return showAlert("Introduce datos válidos. Mínimo 10 de apuesta.");
     if (currency === 'coins' && state.economy.coins < amount) return showAlert("No hay fondos suficientes en el club.");
     if (currency === 'premium' && state.economy.premium < amount) return showAlert("No tienes suficientes Monedas Premium.");
 
     if (currency === 'coins') state.economy.coins -= amount;
     else state.economy.premium -= amount;
 
-    const fixture = state.nextFixtures[matchIdx];
     state.activeBets.push({ home: fixture.home, away: fixture.away, hG: hG, aG: aG, amount: amount, currency: currency });
 
     saveState();
@@ -2935,6 +2955,8 @@ window.executeWeeklyTraining = function () {
     if (!state.flags.canTrain) return showAlert("Los jugadores están agotados. Juega la jornada de liga para avanzar de semana.");
     if (state.roster.length === 0) return showAlert("No tienes jugadores.");
 
+    // La media sube lo mismo que suben los atributos
+    const ovrBefore = new Map(state.roster.map(p => [p.id, calcPlayerOVR(p)]));
     const days = ['mon', 'tue', 'wed', 'thu', 'fri'];
     days.forEach(d => {
         let type = document.getElementById(`train-${d}`).value;
@@ -2953,8 +2975,11 @@ window.executeWeeklyTraining = function () {
             } else {
                 p.con = Math.min(100, p.con + 15);
             }
-            p.ovr = calcPlayerOVR(p);
         });
+    });
+    state.roster.forEach(p => {
+        clampAttributes(p);
+        p.ovr = Math.min(MAX_ATTRIBUTE, p.ovr + Math.max(0, calcPlayerOVR(p) - ovrBefore.get(p.id)));
     });
 
     state.flags.canTrain = false; saveState(); renderTrainStatus(); updateUI();
@@ -3005,6 +3030,8 @@ function getAttrClass(val) {
 }
 
 window.executeTraining = function () {
+    if (state.flags.quickTrainDone) return showAlert("Ya has hecho el entrenamiento rápido de esta jornada. Juega el próximo partido para repetirlo.");
+    state.flags.quickTrainDone = true;
     let injuredCount = 0;
     let recoveredCount = 0;
 
@@ -3046,7 +3073,7 @@ window.showInjuries = function () {
     const injured = state.roster.filter(p => p.injuryMatches && p.injuryMatches > 0);
 
     if (injured.length === 0) {
-        listEl.innerHTML = '<div class="text-center text-slate-400 py-6 text-sm">No hay jugadores en la enfermería. ¡Plantilla sana! ðŸ</div>';
+        listEl.innerHTML = '<div class="text-center text-slate-400 py-6 text-sm">No hay jugadores en la enfermería. ¡Plantilla sana! 🍏</div>';
     } else {
         listEl.innerHTML = injured.map(p => `
             <div class="flex justify-between items-center bg-[#1c1c28] p-3 rounded border border-red-900/50">
@@ -3058,7 +3085,7 @@ window.showInjuries = function () {
                     </div>
                 </div>
                 <div class="text-right">
-                    <p class="text-red-500 font-bold text-lg leading-none mb-1">ðŸ¤• ${p.injuryMatches}</p>
+                    <p class="text-red-500 font-bold text-lg leading-none mb-1">🤕 ${p.injuryMatches}</p>
                     <p class="text-[9px] text-slate-400 uppercase tracking-widest leading-none">Partidos de Baja</p>
                 </div>
             </div>`).join('');
@@ -3083,18 +3110,19 @@ function renderSquad() {
         let conIcon = p.con >= 85 ? '🟢' : p.con >= 60 ? '🟡' : '🔴';
         let moralColor = p.morale >= 80 ? '#10b981' : p.morale >= 40 ? '#f59e0b' : '#ef4444';
 
-        let conDisplay = `${conIcon} ${p.con}%`;
-        let nameDisplay = p.name;
+        const con = Math.round(p.con);
+        let conDisplay = `${conIcon} ${con}%`;
+        let nameDisplay = escapeHTML(p.name);
         if (p.injuryMatches && p.injuryMatches > 0) {
             conDisplay = `<span class="text-red-500 text-xs">🤕 ${p.injuryMatches}P</span>`;
-            nameDisplay = `<span class="text-red-400">${p.name}</span>`;
+            nameDisplay = `<span class="text-red-400">${nameDisplay}</span>`;
         }
 
         return `
         <tr>
             <td class="text-center" title="${p.pos === 'POR' ? 'Portero' : p.pos === 'DEF' ? 'Defensa' : p.pos === 'MED' ? 'Mediocampista' : 'Delantero'}"><span class="pos-badge ${pClass}">${p.pos}</span></td>
-            <td class="font-bold text-white" title="${escapeHTML(p.name)}"><div class="flex items-center gap-2"><img loading="lazy" decoding="async" src="${p.img}" class="hidden sm:block w-6 h-6 rounded-full border border-slate-600">${escapeHTML(nameDisplay)}</div></td>
-            <td class="font-bold text-[10px] text-center" title="Condición Física: ${p.con}%">${conDisplay}</td>
+            <td class="font-bold text-white" title="${escapeHTML(p.name)}"><div class="flex items-center gap-2"><img loading="lazy" decoding="async" src="${p.img}" class="hidden sm:block w-6 h-6 rounded-full border border-slate-600">${nameDisplay}</div></td>
+            <td class="font-bold text-[10px] text-center" title="Condición Física: ${con}%">${conDisplay}</td>
             <td title="Moral: ${p.morale}%">
                 <div class="w-full h-1.5 bg-slate-700 rounded overflow-hidden"><div class="h-full" style="width:${p.morale}%; background:${moralColor};"></div></div>
             </td>
@@ -3267,7 +3295,7 @@ function renderTactics() {
             let injuryBadge = '';
             if (player.injuryMatches && player.injuryMatches > 0) {
                 conColor = '#ef4444';
-                injuryBadge = `<div class="absolute -top-1 -right-1 bg-red-600 rounded-full text-[10px] w-4 h-4 flex items-center justify-center">ðŸ¤•</div>`;
+                injuryBadge = `<div class="absolute -top-1 -right-1 bg-red-600 rounded-full text-[10px] w-4 h-4 flex items-center justify-center">🤕</div>`;
             }
             innerHTML = `
                 <div class="pitch-ovr-tag">${player.ovr}</div>
@@ -3290,7 +3318,7 @@ function renderTactics() {
         let nameDisplay = p.name;
         let conDisplay = `Con: ${p.con}%`;
         if (p.injuryMatches && p.injuryMatches > 0) {
-            nameDisplay = `<span class="text-red-400">${p.name} ðŸ¤•</span>`;
+            nameDisplay = `<span class="text-red-400">${p.name} 🤕</span>`;
             conDisplay = `<span class="text-red-500">${p.injuryMatches}P</span>`;
         }
         return `
@@ -3525,7 +3553,7 @@ window.filterMarket = function (pos) {
     document.getElementById('market-prem').textContent = `◈${state.economy.premium.toLocaleString()}`;
 
     const searchInput = document.getElementById('market-search');
-    const searchTerm = searchInput ? searchInput.value.trim().toLowerCase() : '';
+    const searchTerm = searchInput ? normalizeSearch(searchInput.value) : '';
     const tbody = document.getElementById('market-tbody');
     if (!tbody) return;
 
@@ -3534,7 +3562,7 @@ window.filterMarket = function (pos) {
         ? PLAYERS_DB.filter(player => !rosterIds.has(player.id))
         : state.roster;
     if (currentMarketFilter !== 'ALL') items = items.filter(p => p.pos === currentMarketFilter);
-    if (searchTerm) items = items.filter(p => (PLAYER_SEARCH_INDEX.get(p.id) || p.name.toLowerCase()).includes(searchTerm));
+    if (searchTerm) items = items.filter(p => (PLAYER_SEARCH_INDEX.get(p.id) || normalizeSearch(p.name)).includes(searchTerm));
 
     const colSpan = marketMode === 'buy' ? 7 : 5;
     if (items.length === 0) {
@@ -3767,7 +3795,7 @@ window.claimSelectedPack = function () {
 }
 
 /* =========================================================================
-   MOTOR DE PARTIDO AVANZADO FM â€” ESTILO FOOTBALL MANAGER
+   MOTOR DE PARTIDO AVANZADO FM — ESTILO FOOTBALL MANAGER
    ========================================================================= */
 let matchState = {
     mG: 0, oG: 0, min: 0, myProb: 0, oppProb: 0, interval: null, talkMod: 0, isHome: true,
@@ -4236,8 +4264,8 @@ window.finishMatchNow = function () {
 };
 
 window.startMatch = function () {
-    const xi = getStartingXI();
-    if (xi.length < 11) return showAlert(`Plantilla incompleta. Asigna a 11 titulares en Tácticas.`);
+    const problem = getLineupProblem();
+    if (problem) return showAlert(problem);
 
     if (!state.nextFixtures || state.nextFixtures.length === 0) generateFixtures(state);
 
@@ -4307,13 +4335,16 @@ function launchMatch() {
 
     matchState = {
         mG: 0, oG: 0, min: 0, talkMod: 0, isHome: isHome,
-        myProb: 0.08 + ((myOvr - currentOpponent.ovr) * 0.003),
-        oppProb: 0.08 - ((myOvr - currentOpponent.ovr) * 0.003),
+        myProb: Math.max(0.005, 0.08 + ((myOvr - currentOpponent.ovr) * 0.003)),
+        oppProb: Math.max(0.005, 0.08 - ((myOvr - currentOpponent.ovr) * 0.003)),
         interval: null,
         stats: { hPoss: 50, aPoss: 50, hShots: 0, aShots: 0, hSot: 0, aSot: 0, hCorners: 0, aCorners: 0, hFouls: 0, aFouls: 0, hXG: 0, aXG: 0 },
         events: [], pitchTokens: [], pitchInterval: null, talkDone: false,
         paused: false, playbackRate: 1, dominanceSide: null, dominanceMinutes: 0,
-        matchEndMinute: 91 + Math.floor(Math.random() * 4), fastForward: false
+        matchEndMinute: 91 + Math.floor(Math.random() * 4), fastForward: false,
+        aiPlayers: generateAIPlayers(currentOpponent.name, currentOpponent.ovr), // Los mismos rivales todo el partido
+        sanctioned: new Set(), // Expulsados y lesionados hoy: su baja empieza en la próxima jornada
+        yellowBans: new Set()  // Llegan a 5 amarillas: se pierden el siguiente partido
     };
     pitchPhase = 'neutral';
     pitchPhaseTimer = 0;
@@ -4351,8 +4382,8 @@ function launchMatch() {
     document.getElementById('match-narrative').innerHTML = "<div class='text-blue-400 font-bold'>¡El árbitro señala el inicio del partido!</div>";
 
     // Render FM formation panels
-    const myPlayers = xi.map(p => ({ name: p.name, pos: p.pos, ovr: calcPlayerOVR(p), img: p.img || '' }));
-    const aiPlayers = generateAIPlayers(currentOpponent.name, currentOpponent.ovr);
+    const myPlayers = xi.map(p => ({ name: p.name, pos: p.pos, ovr: getPlayerOVR(p), img: p.img || '' }));
+    const aiPlayers = matchState.aiPlayers;
     if (isHome) {
         renderFormationPanel('fm-formation-home', myPlayers, hTeam.c1 || '#2563eb');
         renderFormationPanel('fm-formation-away', aiPlayers, aTeam.c1 || '#dc2626');
@@ -4361,6 +4392,7 @@ function launchMatch() {
         renderFormationPanel('fm-formation-away', myPlayers, aTeam.c1 || '#dc2626');
     }
 
+    initPitchTokens();
     animatePitchTokens();
     runMatchLoop(45);
 }
@@ -4543,7 +4575,7 @@ function runMatchLoop(targetMinute) {
 
         // -- 1. EVALUAR JUGADORES Y CONDICIÓN (FATIGA PROGRESIVA) --
         const xi = getStartingXI().filter(p => !p.suspension);
-        const aiPlayers = generateAIPlayers(currentOpponent.name, currentOpponent.ovr);
+        const aiPlayers = matchState.aiPlayers;
         
         // El jugador pierde condición a medida que avanza el partido (Modificado por Stamina/Físico)
         xi.forEach(p => {
@@ -4552,13 +4584,16 @@ function runMatchLoop(targetMinute) {
         });
 
         // Promedios por sectores (Ataque, Medio, Defensa, Portero)
-        const myAtt = xi.filter(p => p.pos === 'DEL').reduce((acc, p) => acc + calcPlayerOVR(p), 0) / (xi.filter(p => p.pos === 'DEL').length || 1);
-        const myMid = xi.filter(p => p.pos === 'MED').reduce((acc, p) => acc + calcPlayerOVR(p), 0) / (xi.filter(p => p.pos === 'MED').length || 1);
-        const myDef = xi.filter(p => p.pos === 'DEF').reduce((acc, p) => acc + calcPlayerOVR(p), 0) / (xi.filter(p => p.pos === 'DEF').length || 1);
-        const myGk = xi.filter(p => p.pos === 'POR').reduce((acc, p) => acc + calcPlayerOVR(p), 0) / (xi.filter(p => p.pos === 'POR').length || 1);
+        const myAtt = xi.filter(p => p.pos === 'DEL').reduce((acc, p) => acc + getPlayerOVR(p), 0) / (xi.filter(p => p.pos === 'DEL').length || 1);
+        const myMid = xi.filter(p => p.pos === 'MED').reduce((acc, p) => acc + getPlayerOVR(p), 0) / (xi.filter(p => p.pos === 'MED').length || 1);
+        const myDef = xi.filter(p => p.pos === 'DEF').reduce((acc, p) => acc + getPlayerOVR(p), 0) / (xi.filter(p => p.pos === 'DEF').length || 1);
+        const myGk = xi.filter(p => p.pos === 'POR').reduce((acc, p) => acc + getPlayerOVR(p), 0) / (xi.filter(p => p.pos === 'POR').length || 1);
         
         const myAvgCon = xi.reduce((acc, p) => acc + (p.con || 100), 0) / (xi.length || 1);
-        const myFatigueMod = (0.6 + (myAvgCon / 100) * 0.4);
+        // La moral al máximo no cambia nada; por debajo resta hasta un 10 %
+        const myAvgMorale = xi.reduce((acc, p) => acc + (p.morale ?? 100), 0) / (xi.length || 1);
+        const moraleMod = 0.9 + (myAvgMorale / 1000);
+        const myFatigueMod = (0.6 + (myAvgCon / 100) * 0.4) * moraleMod;
 
         // Rival promedios
         const oppAtt = currentOpponent.ovr + (Math.random() * 7 - 3.5);
@@ -4765,6 +4800,7 @@ function runMatchLoop(targetMinute) {
                 if (foulPlayerId !== null) {
                     const injuredPlayer = state.roster.find(player => player.id === foulPlayerId);
                     if (injuredPlayer) injuredPlayer.injuryMatches = Math.max(injuredPlayer.injuryMatches || 0, 1 + Math.floor(Math.random() * 2));
+                    matchState.sanctioned.add(foulPlayerId);
                 }
                 const injuryText = `🤕 Lesión — ${foulPlayerName} necesita atención médica`;
                 recordLocalMatchEvent('🤕', injuryText, foulSide, 'ATENCIÓN MÉDICA EN EL CAMPO', 'card');
@@ -4797,7 +4833,7 @@ function runMatchLoop(targetMinute) {
                 recordLocalMatchEvent('🟥', `Roja — ${sancionado}`, cardSide, `TARJETA ROJA — ${sancionado}`, 'card');
                 if (isMiJugador && state.roster) {
                     const p = state.roster.find(x => x.id === pId);
-                    if (p) { p.suspension = 2; addEmail('Comité Competición', 'Sanción', `Tu jugador ${p.name} ha sido sancionado con 2 partidos.`); }
+                    if (p) { p.suspension = 2; matchState.sanctioned.add(p.id); addEmail('Comité Competición', 'Sanción', `Tu jugador ${p.name} ha sido sancionado con 2 partidos.`); }
                 }
             } else {
                 matchState.playersCards[keyCard] = 'yellow';
@@ -4807,7 +4843,7 @@ function runMatchLoop(targetMinute) {
                     const p = state.roster.find(x => x.id === pId);
                     if (p) {
                         p.yellowCards = (p.yellowCards || 0) + 1;
-                        if (p.yellowCards >= 5) { p.suspension = 1; p.yellowCards = 0; }
+                        if (p.yellowCards >= 5) { matchState.yellowBans.add(p.id); p.yellowCards = 0; }
                     }
                 }
             }
@@ -4843,7 +4879,7 @@ window.matchTalk = function (type) {
     if (type === 'animar') {
         matchState.talkMod = 0.01;
         logDiv.innerHTML += `<div class="text-blue-400 mt-2 text-xs italic">El equipo sale motivado para la 2ª parte.</div>`;
-        matchState.events.push({ min: 45, icon: 'ðŸ“£', text: 'Charla motivacional', side: matchState.isHome ? 'home' : 'away' });
+        matchState.events.push({ min: 45, icon: '📣', text: 'Charla motivacional', side: matchState.isHome ? 'home' : 'away' });
     } else {
         if (Math.random() < 0.6) {
             matchState.talkMod = 0.02;
@@ -4852,7 +4888,7 @@ window.matchTalk = function (type) {
             matchState.talkMod = -0.01;
             logDiv.innerHTML += `<div class="text-red-400 mt-2 text-xs italic">La plantilla se pone nerviosa tras los gritos.</div>`;
         }
-        matchState.events.push({ min: 45, icon: 'ðŸ˜¤', text: 'Bronca al equipo', side: matchState.isHome ? 'home' : 'away' });
+        matchState.events.push({ min: 45, icon: '😤', text: 'Bronca al equipo', side: matchState.isHome ? 'home' : 'away' });
     }
     logDiv.scrollTop = logDiv.scrollHeight;
 
@@ -4860,10 +4896,10 @@ window.matchTalk = function (type) {
     const oppTalkRand = Math.random();
     const oppSide = matchState.isHome ? 'away' : 'home';
     if (oppTalkRand < 0.5) {
-        matchState.events.push({ min: 45, icon: 'ðŸ“£', text: 'Charla motivacional (rival)', side: oppSide });
+        matchState.events.push({ min: 45, icon: '📣', text: 'Charla motivacional (rival)', side: oppSide });
         logDiv.innerHTML += `<div class="text-orange-400 mt-1 text-xs italic">El técnico rival motiva a su equipo.</div>`;
     } else {
-        matchState.events.push({ min: 45, icon: 'ðŸ˜¤', text: 'Bronca al equipo (rival)', side: oppSide });
+        matchState.events.push({ min: 45, icon: '😤', text: 'Bronca al equipo (rival)', side: oppSide });
         logDiv.innerHTML += `<div class="text-orange-400 mt-1 text-xs italic">El técnico rival reprende a sus jugadores.</div>`;
         matchState.oppProb += (Math.random() < 0.6 ? 0.01 : -0.005);
     }
@@ -4892,7 +4928,7 @@ window.goToTacticsFromMatch = function () {
     switchTab('tactics');
 
     const topBtn = document.getElementById('top-continue-btn');
-    topBtn.innerHTML = 'VOLVER AL PARTIDO â±';
+    topBtn.innerHTML = 'VOLVER AL PARTIDO ⏱';
     topBtn.className = "btn-continue shadow-lg bg-yellow-600";
     topBtn.onclick = returnToMatch;
 }
@@ -4903,7 +4939,7 @@ window.returnToMatch = function () {
     setNowPlayingVisibility();
 
     const topBtn = document.getElementById('top-continue-btn');
-    topBtn.innerHTML = 'CONTINUAR â­';
+    topBtn.innerHTML = 'CONTINUAR ⏭';
     topBtn.className = "btn-continue shadow-lg";
     topBtn.onclick = startMatch;
 }
@@ -4914,7 +4950,7 @@ window.resumeMatch = function () {
     setMatchPhase('second');
 
     const newOvr = getTeamOvr();
-    matchState.myProb = 0.08 + ((newOvr - currentOpponent.ovr) * 0.003);
+    matchState.myProb = Math.max(0.005, 0.08 + ((newOvr - currentOpponent.ovr) * 0.003));
 
     const logDiv = document.getElementById('match-narrative');
     logDiv.innerHTML += `<div class="mt-4"><strong class="text-white">45': Arranca la segunda mitad.</strong></div>`;
@@ -4926,7 +4962,7 @@ window.resumeMatch = function () {
 
     // Re-render formations in case of lineup changes
     const xi = getStartingXI();
-    const myPlayers = xi.map(p => ({ name: p.name, pos: p.pos, ovr: calcPlayerOVR(p), img: p.img || '' }));
+    const myPlayers = xi.map(p => ({ name: p.name, pos: p.pos, ovr: getPlayerOVR(p), img: p.img || '' }));
     const hTeamBadge = matchState.isHome ? state.team : currentOpponent.badge;
     const aTeamBadge = matchState.isHome ? currentOpponent.badge : state.team;
     if (matchState.isHome) {
@@ -5026,6 +5062,7 @@ function finishMatch(mG, oG) {
 
     state.flags.canTrain = true;
     state.flags.canTalk = true;
+    state.flags.quickTrainDone = false;
 
     // --- Condición Física y Lesiones Post-Partido (Local) ---
     state.lineup.forEach(id => {
@@ -5036,8 +5073,10 @@ function finishMatch(mG, oG) {
     // Reducir suspensiones e injurias de jugadores
     if (state.roster) {
         state.roster.forEach(p => {
-            if (p.suspension > 0) p.suspension--;
-            if (p.injuryMatches && p.injuryMatches > 0) {
+            p.con = Math.round(p.con);
+            if (matchState.yellowBans.has(p.id)) p.suspension = Math.max(p.suspension || 0, 1);
+            else if (p.suspension > 0 && !matchState.sanctioned.has(p.id)) p.suspension--;
+            if (p.injuryMatches > 0 && !matchState.sanctioned.has(p.id)) {
                 p.injuryMatches--;
                 if (p.injuryMatches <= 0) p.con = 80;
             }
@@ -5078,23 +5117,26 @@ function endSeason() {
     });
 
     const userPos = sorted.findIndex(t => t.isUser) + 1;
+    const firstTime = !state.flags.seasonClosed; // Esta ventana se puede abrir varias veces
+    state.flags.seasonClosed = true;
 
     if (userPos === 1) {
         document.getElementById('season-trophy').classList.remove('hidden');
         document.getElementById('season-no-trophy').classList.add('hidden');
-        state.stats.trophies++;
-        addEmail('Directiva', '¡CAMPEONES DE LIGA!', 'El club hace historia ganando LaLiga Tussi.');
+        if (firstTime) state.stats.trophies++;
+        if (firstTime) addEmail('Directiva', '¡CAMPEONES DE LIGA!', 'El club hace historia ganando LaLiga Tussi.');
     } else {
         document.getElementById('season-trophy').classList.add('hidden');
         document.getElementById('season-no-trophy').classList.remove('hidden');
         document.getElementById('season-pos').textContent = userPos + "º";
-        addEmail('Directiva', 'Revisión de Temporada', `Hemos finalizado en la posición ${userPos}. Debemos mejorar.`);
+        if (firstTime) addEmail('Directiva', 'Revisión de Temporada', `Hemos finalizado en la posición ${userPos}. Debemos mejorar.`);
     }
     saveState();
 }
 
 window.startNewSeason = function () {
     state.stats.matchday = 1;
+    state.flags.seasonClosed = false;
     state.playedTeams = [];
     state.history = {};
     state.activeBets = [];
@@ -5265,13 +5307,13 @@ window.loadMultiplayerLeaderboard = function () {
                 uid: doc.id,
                 manager: d.team?.manager || doc.id,
                 club: d.team?.name || 'Sin club',
-                pj: p.matches || 0,
-                w: p.wins || 0,
-                e: p.draws || 0,
-                l: p.losses || 0,
-                gf: p.gf || 0,
-                ga: p.ga || 0,
-                pts: p.pts || 0
+                pj: Number(p.matches) || 0,
+                w: Number(p.wins) || 0,
+                e: Number(p.draws) || 0,
+                l: Number(p.losses) || 0,
+                gf: Number(p.gf) || 0,
+                ga: Number(p.ga) || 0,
+                pts: Number(p.pts) || 0
             });
         });
         rows.sort((a, b) => b.pts - a.pts || (b.gf - b.ga) - (a.gf - a.ga));
@@ -5282,8 +5324,8 @@ window.loadMultiplayerLeaderboard = function () {
             return `
             <tr class="${rowClass}">
                 <td class="text-center font-bold">${i + 1}</td>
-                <td class="text-white font-bold">${r.manager}</td>
-                <td class="text-slate-300">${r.club}</td>
+                <td class="text-white font-bold">${escapeHTML(String(r.manager))}</td>
+                <td class="text-slate-300">${escapeHTML(String(r.club))}</td>
                 <td class="text-center">${r.pj}</td>
                 <td class="text-center">${r.w}</td>
                 <td class="text-center">${r.e}</td>
@@ -6237,7 +6279,7 @@ window.searchFriends = async function () {
             if (doc.id.substring(0, 8).toUpperCase() === term) {
                 const data = doc.data();
                 if (data && data.auth && data.auth.user) {
-                    targetUser = { id: doc.id, username: escapeHTML(data.auth.user) };
+                    targetUser = { id: doc.id, username: String(data.auth.user) };
                 }
             }
         });
@@ -6247,10 +6289,10 @@ window.searchFriends = async function () {
         } else {
             const isFriend = (state.friends || []).some(f => f.uid === targetUser.id);
             if (isFriend) {
-                resultsContainer.innerHTML = `<div class="text-[10px] text-green-400 p-2 text-center">Ya eres amigo de ${targetUser.username}.</div>`;
+                resultsContainer.innerHTML = `<div class="text-[10px] text-green-400 p-2 text-center">Ya eres amigo de ${escapeHTML(targetUser.username)}.</div>`;
             } else {
                 await sendFriendRequest(targetUser.id, targetUser.username);
-                resultsContainer.innerHTML = `<div class="text-[10px] text-blue-400 p-2 text-center">¡Solicitud enviada a ${targetUser.username}!</div>`;
+                resultsContainer.innerHTML = `<div class="text-[10px] text-blue-400 p-2 text-center">¡Solicitud enviada a ${escapeHTML(targetUser.username)}!</div>`;
                 searchInput.value = '';
             }
         }
@@ -6349,10 +6391,12 @@ window.sendFriendRequest = async function (targetId, targetUsername) {
     }
 }
 
-// Permitir borrar amigos (se borrar� mutuamente)
-window.removeFriend = async function(friendUid, friendUsername) {
-    if (!confirm(`�Seguro que quieres eliminar a ${friendUsername} de tu lista de amigos?`)) return;
-    
+// Permitir borrar amigos (se borran mutuamente)
+window.removeFriend = function (friendUid, friendUsername) {
+    showConfirm(`¿Seguro que quieres eliminar a ${friendUsername} de tu lista de amigos?`, () => deleteFriend(friendUid, friendUsername));
+}
+
+async function deleteFriend(friendUid, friendUsername) {
     try {
         // Removerlo de nuestra lista local
         const removed = state.friends.filter(f => f.uid === friendUid);
@@ -6455,15 +6499,15 @@ function renderFriendsTab() {
                 div.className = 'flex items-center justify-between p-3 rounded-xl bg-[#161622] border border-[#313145] hover:border-[#4d4d6e] transition shadow-md';
                 div.innerHTML = `
                     <div class="flex items-center gap-3 overflow-hidden">
-                        <div class="w-8 h-8 rounded-full bg-yellow-500/20 flex items-center justify-center text-yellow-400 font-bold uppercase text-xs border border-yellow-500/50">${req.username.substring(0,2)}</div>
+                        <div class="w-8 h-8 rounded-full bg-yellow-500/20 flex items-center justify-center text-yellow-400 font-bold uppercase text-xs border border-yellow-500/50">${escapeHTML(req.username.substring(0,2))}</div>
                         <div class="flex flex-col truncate">
                             <span class="text-xs font-bold text-white truncate">${escapeHTML(req.username)}</span>
                             <span class="text-[9px] text-slate-400 truncate">Solicita tu amistad</span>
                         </div>
                     </div>
                     <div class="flex gap-2 shrink-0">
-                        <button onclick="acceptFriendRequest('${req.uid}', '${escapeHTML(req.username)}')" class="bg-green-600/20 hover:bg-green-500 text-green-400 hover:text-white border border-green-600 px-3 py-1 rounded text-[10px] font-bold tracking-widest transition" title="Aceptar"><svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path></svg> </button>
-                        <button onclick="rejectFriendRequest('${req.uid}')" class="bg-red-600/20 hover:bg-red-500 text-red-400 hover:text-white border border-red-600 px-3 py-1 rounded text-[10px] font-bold tracking-widest transition" title="Rechazar"><svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg></button>
+                        <button data-uid="${escapeHTML(req.uid)}" data-name="${escapeHTML(req.username)}" onclick="acceptFriendRequest(this.dataset.uid, this.dataset.name)" class="bg-green-600/20 hover:bg-green-500 text-green-400 hover:text-white border border-green-600 px-3 py-1 rounded text-[10px] font-bold tracking-widest transition" title="Aceptar"><svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path></svg> </button>
+                        <button data-uid="${escapeHTML(req.uid)}" onclick="rejectFriendRequest(this.dataset.uid)" class="bg-red-600/20 hover:bg-red-500 text-red-400 hover:text-white border border-red-600 px-3 py-1 rounded text-[10px] font-bold tracking-widest transition" title="Rechazar"><svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg></button>
                     </div>
                 `;
                 reqList.appendChild(div);
@@ -6485,17 +6529,17 @@ function renderFriendsTab() {
                 div.innerHTML = `
                     <div class="flex items-center gap-3 overflow-hidden shrink-0">
                         <div class="relative">
-                            <div class="w-10 h-10 rounded-full bg-blue-600/20 flex items-center justify-center text-blue-400 font-bold text-sm uppercase border border-blue-500/50 shadow-[0_0_15px_rgba(59,130,246,0.2)]">${f.username.substring(0,2)}</div>
+                            <div class="w-10 h-10 rounded-full bg-blue-600/20 flex items-center justify-center text-blue-400 font-bold text-sm uppercase border border-blue-500/50 shadow-[0_0_15px_rgba(59,130,246,0.2)]">${escapeHTML(f.username.substring(0,2))}</div>
                             <div class="absolute bottom-0 right-0 w-3 h-3 bg-green-500 border-2 border-[#161622] rounded-full"></div>
                         </div>
                         <div class="flex flex-col truncate w-32 md:w-48">
-                            <span class="text-sm font-bold text-white truncate">${f.username}</span>
+                            <span class="text-sm font-bold text-white truncate">${escapeHTML(f.username)}</span>
                             <span class="text-[10px] text-blue-400 font-medium tracking-widest truncate">AÑADIDO RECIENTEMENTE</span>
                         </div>
                     </div>
                     <div class="flex gap-2 shrink-0">
-                        <button onclick="removeFriend('${f.uid}', '${f.username}')" class="opacity-0 group-hover:opacity-100 btn-action py-1 px-3 text-[9px] bg-red-600 hover:bg-red-500 tracking-widest transition" title="Eliminar amigo">X</button>
-                        <button onclick="inviteFriend1v1('${f.uid}')" class="btn-action py-1 px-4 text-[10px] tracking-widest shadow-[0_0_15px_rgba(59,130,246,0.3)] hover:shadow-[0_0_20px_rgba(59,130,246,0.6)] flex items-center gap-2 border border-blue-500/50"><span>⚽</span> INVITAR</button>
+                        <button data-uid="${escapeHTML(f.uid)}" data-name="${escapeHTML(f.username)}" onclick="removeFriend(this.dataset.uid, this.dataset.name)" class="opacity-0 group-hover:opacity-100 btn-action py-1 px-3 text-[9px] bg-red-600 hover:bg-red-500 tracking-widest transition" title="Eliminar amigo">X</button>
+                        <button data-uid="${escapeHTML(f.uid)}" onclick="inviteFriend1v1(this.dataset.uid)" class="btn-action py-1 px-4 text-[10px] tracking-widest shadow-[0_0_15px_rgba(59,130,246,0.3)] hover:shadow-[0_0_20px_rgba(59,130,246,0.6)] flex items-center gap-2 border border-blue-500/50"><span>⚽</span> INVITAR</button>
                     </div>
                 `;
                 friendList.appendChild(div);
@@ -6703,7 +6747,7 @@ window.renderTournamentsList = function () {
 
             if (isPrivate) {
 
-                actionHtml = `<button onclick="promptJoinTournament('${t.id}', '${t.minRank}')" class="bg-yellow-600 hover:bg-yellow-500 px-3 py-1 rounded text-[10px] text-white font-bold transition w-full shadow-[0_0_10px_rgba(234,179,8,0.4)]">UNIRSE</button>`;
+                actionHtml = `<button onclick="promptJoinTournament('${t.id}', '${escapeHTML(t.minRank)}')" class="bg-yellow-600 hover:bg-yellow-500 px-3 py-1 rounded text-[10px] text-white font-bold transition w-full shadow-[0_0_10px_rgba(234,179,8,0.4)]">UNIRSE</button>`;
 
             
             } else {
@@ -6728,15 +6772,15 @@ window.renderTournamentsList = function () {
         tr.innerHTML = `
 
         <td class="pl-4 py-3 text-xs font-bold text-white uppercase tracking-widest">
-            <div>${t.name}</div>
-            <div class="text-[9px] text-slate-400 normal-case mt-0.5" style="letter-spacing: 0;">Formato: ${t.format || 'Ida y Vuelta'} | Subs: ${t.subsLimit || '3 Cambios'}</div>
+            <div>${escapeHTML(t.name)}</div>
+            <div class="text-[9px] text-slate-400 normal-case mt-0.5" style="letter-spacing: 0;">Formato: ${escapeHTML(t.format) || 'Ida y Vuelta'} | Subs: ${escapeHTML(t.subsLimit) || '3 Cambios'}</div>
         </td>
         <td class="text-center text-xs font-mono font-bold ${poolClass}" title="Entrada: ${t.entryFee || 0}">${poolDisplay}</td>
-            <td class="text-center text-xs text-sky-400 font-bold">${t.creatorName}</td>
+            <td class="text-center text-xs text-sky-400 font-bold">${escapeHTML(t.creatorName)}</td>
 
             <td class="text-center text-xs text-slate-300 font-mono">${(t.participants || []).length} Jugadores</td>
 
-            <td class="text-center text-xs text-slate-300 uppercase">${t.minRank}</td>
+            <td class="text-center text-xs text-slate-300 uppercase">${escapeHTML(t.minRank)}</td>
 
             <td class="text-center text-lg">${isPrivate ? 'Privado' : '-'}</td>
 

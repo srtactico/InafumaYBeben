@@ -820,6 +820,25 @@ h4 {
     text-align: center;
 }
 
+/* Móvil: la columna de botones del mercado se queda fija a la derecha */
+@media (max-width: 768px) {
+    #tab-market > .glass-panel {
+        width: 100%;
+        min-width: 0;
+    }
+
+    .market-player-row td:last-child {
+        position: sticky;
+        right: 0;
+        background: #0f1f38;
+        box-shadow: -8px 0 12px rgba(0, 0, 0, 0.35);
+    }
+
+    .market-player-row td:last-child > div {
+        flex-direction: column;
+    }
+}
+
 /* Login Logo Grande */
 .login-logo-big {
     max-width: 400px;
