@@ -1,0 +1,166 @@
+rules_version = '2';
+
+// Reglas de Firestore de Inafuma & Beben.
+// Se publican a mano en la consola de Firebase: Firestore > Reglas.
+// Idea general: cada jugador solo escribe en su partida. En los datos compartidos
+// (amigos y torneos) solo se permiten los cambios concretos que hace el juego.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function me() {
+      return request.auth.uid;
+    }
+
+    function myName() {
+      return get(/databases/$(database)/documents/users/$(me())).data.auth.user;
+    }
+
+    // Campos que cambian en esta escritura
+    function changed() {
+      return request.resource.data.diff(resource.data).affectedKeys();
+    }
+
+    // ---------- PARTIDAS ----------
+    match /users/{uid} {
+      // La lista de campo tiene un elemento más, y ese elemento soy yo
+      function addsMeTo(field) {
+        let before = resource.data.get(field, []);
+        let after = request.resource.data.get(field, []);
+        let added = after.removeAll(before);
+        return changed().hasOnly([field])
+          && after.size() == before.size() + 1
+          && after.hasAll(before)
+          && added.size() == 1
+          && added[0].uid == me()
+          && added[0].username == myName();
+      }
+
+      // La lista de amigos tiene un elemento menos, y ese elemento era yo
+      function removesMeFromFriends() {
+        let before = resource.data.get('friends', []);
+        let after = request.resource.data.get('friends', []);
+        let removed = before.removeAll(after);
+        return changed().hasOnly(['friends'])
+          && after.size() == before.size() - 1
+          && before.hasAll(after)
+          && removed.size() == 1
+          && removed[0].uid == me();
+      }
+
+      // Clasificaciones y búsqueda de amigos necesitan leer a otros jugadores
+      allow read: if signedIn();
+      allow create: if signedIn() && me() == uid;
+      allow update: if signedIn()
+        && (me() == uid || addsMeTo('friendRequests') || addsMeTo('friends') || removesMeFromFriends());
+    }
+
+    // ---------- TORNEOS ----------
+    match /tournaments/{tid} {
+      function before() {
+        return resource.data;
+      }
+
+      function after() {
+        return request.resource.data;
+      }
+
+      function onlyMyPlayerChanges() {
+        return after().players.diff(before().players).affectedKeys().hasOnly([me()]);
+      }
+
+      function validNewTournament() {
+        return after().keys().hasOnly(['name', 'minRank', 'format', 'subsLimit', 'currency', 'entryFee', 'prizePool',
+                                       'isPrivate', 'status', 'creatorUid', 'creatorName', 'participants', 'players', 'createdAt'])
+          && after().creatorUid == me()
+          && after().creatorName == myName()
+          && after().name is string && after().name.size() > 0 && after().name.size() <= 30
+          && after().minRank is string && after().minRank.size() <= 20
+          && after().format is string && after().format.size() <= 20
+          && after().subsLimit is string && after().subsLimit.size() <= 20
+          && after().currency in ['coins', 'premium']
+          && after().entryFee is int && after().entryFee >= 0
+          && after().prizePool == after().entryFee
+          && after().status == 'open'
+          && after().participants == [me()]
+          && after().players.keys().hasOnly([me()])
+          && after().players[me()] == myName()
+          && after().isPrivate is bool
+          && (!after().isPrivate || existsAfter(/databases/$(database)/documents/tournaments/$(tid)/private/password));
+      }
+
+      function joins() {
+        return before().status == 'open'
+          && changed().hasOnly(['participants', 'players', 'prizePool'])
+          && !(me() in before().participants)
+          && before().participants.size() < 64
+          && after().participants == before().participants.concat([me()])
+          && onlyMyPlayerChanges()
+          && after().players[me()] == myName()
+          && after().prizePool == before().prizePool + before().entryFee
+          && (!before().isPrivate || existsAfter(/databases/$(database)/documents/tournaments/$(tid)/joins/$(me())));
+      }
+
+      // Salir y recuperar la entrada
+      function leaves() {
+        return me() in before().participants
+          && changed().hasOnly(['participants', 'players', 'prizePool', 'status'])
+          && after().participants == before().participants.removeAll([me()])
+          && onlyMyPlayerChanges()
+          && after().prizePool == before().prizePool - before().entryFee
+          && (me() == before().creatorUid
+            ? before().status == 'open' && after().status == 'cancelled'
+            : before().status in ['open', 'cancelled'] && after().status == before().status);
+      }
+
+      function choosesWinner() {
+        return me() == before().creatorUid
+          && before().status == 'open' && after().status == 'finished'
+          && before().participants.size() >= 2
+          && changed().hasOnly(['status', 'winnerUid', 'winnerName'])
+          && after().winnerUid in before().participants
+          && after().winnerName == before().players[after().winnerUid];
+      }
+
+      function claimsPrize() {
+        return me() == before().winnerUid
+          && before().status == 'finished' && after().status == 'claimed'
+          && changed().hasOnly(['status']);
+      }
+
+      // No se puede borrar mientras alguien tenga dinero ficticio por cobrar
+      function nothingOwed() {
+        return !('status' in before())
+          || before().status == 'claimed'
+          || before().prizePool == 0
+          || (before().status == 'open' && before().participants == [me()]);
+      }
+
+      allow read: if signedIn();
+      allow create: if signedIn() && validNewTournament();
+      allow update: if signedIn() && (joins() || leaves() || choosesWinner() || claimsPrize());
+      allow delete: if signedIn() && before().creatorUid == me() && nothingOwed();
+
+      // Resumen (hash) de la contraseña: nadie puede leerlo
+      match /private/password {
+        allow create: if signedIn()
+          && !exists(/databases/$(database)/documents/tournaments/$(tid))
+          && getAfter(/databases/$(database)/documents/tournaments/$(tid)).data.creatorUid == me()
+          && request.resource.data.keys().hasOnly(['hash'])
+          && request.resource.data.hash is string;
+      }
+
+      // Para entrar en un torneo privado hay que demostrar que se sabe la contraseña
+      match /joins/{uid} {
+        allow create, update: if signedIn() && me() == uid
+          && request.resource.data.keys().hasOnly(['hash'])
+          && request.resource.data.hash == get(/databases/$(database)/documents/tournaments/$(tid)/private/password).data.hash;
+      }
+    }
+
+    // Todo lo que no aparece arriba queda prohibido.
+  }
+}

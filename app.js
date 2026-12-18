@@ -6412,10 +6412,11 @@ async function deleteFriend(friendUid, friendUsername) {
         if (targetDoc.exists) {
             const tData = targetDoc.data();
             if (tData.friends) {
-                const updatedTargetFriends = tData.friends.filter(f => f.uid !== auth.currentUser.uid);
-                await db.collection('users').doc(friendUid).update({
-                    friends: updatedTargetFriends
-                });
+                for (const entry of tData.friends.filter(f => f.uid === auth.currentUser.uid)) {
+                    await db.collection('users').doc(friendUid).update({
+                        friends: firebase.firestore.FieldValue.arrayRemove(entry)
+                    });
+                }
             }
         }
         
@@ -6661,6 +6662,10 @@ function startTournamentsListener() {
         renderTournamentsList();
 
     
+    }, err => {
+        console.error('Error al leer los torneos:', err);
+        stopTournamentsListener();
+        document.getElementById('tournaments-tbody').innerHTML = '<tr><td colspan="7" class="text-center py-8 text-red-400 text-xs">No se han podido cargar los torneos.</td></tr>';
     });
 
 
@@ -6684,335 +6689,301 @@ function stopTournamentsListener() {
 
 
 
+// Estados de un torneo: open -> finished -> claimed, o bien open -> cancelled.
+// Las mismas condiciones se comprueban en firestore.rules.
+const MAX_TOURNAMENT_PLAYERS = 64;
+let tournamentBusy = false; // Evita cobrar dos veces con un doble clic
+
+function formatTournamentMoney(amount, currency) {
+    return currency === 'premium' ? `◈${amount.toLocaleString()}` : `€${formatM(amount)}`;
+}
+
+function getTournamentActions(t) {
+    const uid = auth.currentUser.uid;
+    const isCreator = t.creatorUid === uid;
+    const joined = (t.participants || []).includes(uid);
+    const button = (action, text, color) => `<button type="button" data-tournament-action="${action}" data-tournament-id="${escapeHTML(t.id)}" class="${color} px-2 py-1 rounded text-[10px] text-white font-bold transition flex-1">${text}</button>`;
+    const label = (text, color) => `<div class="text-[10px] ${color} font-bold uppercase text-center border-2 rounded p-1 flex-1">${text}</div>`;
+    const red = 'bg-red-600 hover:bg-red-500', green = 'bg-green-600 hover:bg-green-500', blue = 'bg-blue-600 hover:bg-blue-500';
+
+    // Torneos creados antes de guardar entrada y bote: solo se pueden borrar
+    if (!t.status) return isCreator ? button('delete', 'ELIMINAR', red) : label('Antiguo', 'text-slate-400 border-slate-500/50');
+
+    if (t.status === 'finished' || t.status === 'claimed') {
+        const result = label(`Ganador: ${escapeHTML(t.winnerName)}`, 'text-yellow-400 border-yellow-500/50');
+        if (t.status === 'finished' && t.winnerUid === uid && t.prizePool > 0) return button('claim', 'COBRAR BOTE', green);
+        return result + (isCreator && (t.status === 'claimed' || t.prizePool === 0) ? button('delete', 'ELIMINAR', red) : '');
+    }
+    if (t.status === 'cancelled') {
+        if (joined) return button('leave', t.entryFee > 0 ? 'RECUPERAR ENTRADA' : 'SALIR', green);
+        return label('Cancelado', 'text-slate-400 border-slate-500/50') + (isCreator && t.prizePool === 0 ? button('delete', 'ELIMINAR', red) : '');
+    }
+    if (isCreator) return (t.participants.length >= 2 ? button('resolve', 'ELEGIR GANADOR', green) : '') + button('delete', 'CANCELAR', red);
+    if (joined) return label('Inscrito', 'text-green-400 border-green-500/50') + button('leave', 'SALIR', red);
+    if (getRankIndex(state.competitive.rank) < getRankIndex(t.minRank || 'Novato')) return label('Rango bajo', 'text-red-400 border-red-500/50');
+    if (t.participants.length >= MAX_TOURNAMENT_PLAYERS) return label('Completo', 'text-slate-400 border-slate-500/50');
+    return button('join', 'UNIRSE', blue);
+}
+
 window.renderTournamentsList = function () {
-
     const tbody = document.getElementById('tournaments-tbody');
-
+    if (!tbody || !state || !auth.currentUser) return;
     const searchEl = document.getElementById('tournaments-search-input');
+    const search = normalizeSearch(searchEl ? searchEl.value : '');
+    const uid = auth.currentUser.uid;
 
-    const search = searchEl ? searchEl.value.toLowerCase() : "";
-
-    if (!tbody) return;
-
-
-
-    tbody.innerHTML = '';
-
-
-
-    const filtered = currentTournaments.filter(t => t.name.toLowerCase().includes(search));
-
-
-
-    if (filtered.length === 0) {
-
-        tbody.innerHTML = '<tr><td colspan="7" class="text-center py-8 text-slate-500 text-xs italic">No hay torneos disponibles</td></tr>';
-
-        return;
-
-    
-    }
-
-
-
-    filtered.forEach(t => {
-
-        const isPrivate = t.password && t.password.length > 0;
-
-        const myRankIdx = getRankIndex(state.competitive.rank);
-
-        const reqRankIdx = getRankIndex(t.minRank || 'Novato');
-
-
-
-        let actionHtml = '';
-
-        if (t.creatorUid === auth.currentUser.uid) {
-            if (t.prizePool > 0) {
-                actionHtml = `<div class="flex gap-1"><button onclick="resolveTournament('${t.id}')" class="bg-green-600 hover:bg-green-500 px-2 py-1 rounded text-[10px] text-white font-bold transition flex-1">REPARTIR</button><button onclick="deleteTournament('${t.id}')" class="bg-red-600 hover:bg-red-500 px-2 py-1 rounded text-[10px] text-white font-bold transition flex-1">BORRAR</button></div>`;
-            } else {
-                actionHtml = `<button onclick="deleteTournament('${t.id}')" class="bg-red-600 hover:bg-red-500 px-3 py-1 rounded text-[10px] text-white font-bold transition w-full">ELIMINAR</button>`;
-            }
-        } else if (myRankIdx < reqRankIdx) {
-
-            actionHtml = `<div class="text-[10px] text-red-400 font-bold uppercase text-center border-2 border-red-500/50 rounded p-1">RANGO BAJO</div>`;
-
-        
-        } else if (t.participants && t.participants.includes(auth.currentUser.uid)) {
-
-            actionHtml = `<div class="text-[10px] text-green-400 font-bold uppercase text-center border-2 border-green-500/50 rounded p-1">INSCRITO</div>`;
-
-        
-        } else {
-
-            if (isPrivate) {
-
-                actionHtml = `<button onclick="promptJoinTournament('${t.id}', '${escapeHTML(t.minRank)}')" class="bg-yellow-600 hover:bg-yellow-500 px-3 py-1 rounded text-[10px] text-white font-bold transition w-full shadow-[0_0_10px_rgba(234,179,8,0.4)]">UNIRSE</button>`;
-
-            
-            } else {
-
-                actionHtml = `<button onclick="joinTournament('${t.id}')" class="bg-blue-600 hover:bg-blue-500 px-3 py-1 rounded text-[10px] text-white font-bold transition w-full">UNIRSE</button>`;
-
-            
-            }
-
-        
-        }
-
-
-
-        const tr = document.createElement('tr');
-
-        tr.className = "hover:bg-[#1c1c28] transition border-b border-[#313145]";
-
-        let poolDisplay = t.prizePool > 0 ? (t.currency === 'premium' ? `◈${t.prizePool.toLocaleString()}` : `€${formatM(t.prizePool)}`) : 'Gratis';
-        let poolClass = t.prizePool > 0 ? (t.currency === 'premium' ? 'text-yellow-400' : 'text-green-400') : 'text-slate-500';
-
-        tr.innerHTML = `
-
-        <td class="pl-4 py-3 text-xs font-bold text-white uppercase tracking-widest">
-            <div>${escapeHTML(t.name)}</div>
-            <div class="text-[9px] text-slate-400 normal-case mt-0.5" style="letter-spacing: 0;">Formato: ${escapeHTML(t.format) || 'Ida y Vuelta'} | Subs: ${escapeHTML(t.subsLimit) || '3 Cambios'}</div>
-        </td>
-        <td class="text-center text-xs font-mono font-bold ${poolClass}" title="Entrada: ${t.entryFee || 0}">${poolDisplay}</td>
-            <td class="text-center text-xs text-sky-400 font-bold">${escapeHTML(t.creatorName)}</td>
-
-            <td class="text-center text-xs text-slate-300 font-mono">${(t.participants || []).length} Jugadores</td>
-
-            <td class="text-center text-xs text-slate-300 uppercase">${escapeHTML(t.minRank)}</td>
-
-            <td class="text-center text-lg">${isPrivate ? 'Privado' : '-'}</td>
-
-            <td class="pr-4">${actionHtml}</td>
-
-        `;
-
-        tbody.appendChild(tr);
-
-    
+    const filtered = currentTournaments.filter(t => {
+        // Un torneo cancelado solo interesa a quien tiene algo pendiente en él
+        if (t.status === 'cancelled' && t.creatorUid !== uid && !t.participants.includes(uid)) return false;
+        return normalizeSearch(String(t.name || '')).includes(search);
     });
-
-
-}
-
-
-
-window.openCreateTournamentModal = function () {
-
-    document.getElementById('modal-create-tournament').classList.remove('hidden');
-
-
-}
-
-
-
-document.getElementById('create-tournament-form').addEventListener('submit', async (e) => {
-
-    e.preventDefault();
-
-    if (!state || !auth.currentUser) return;
-
-
-
-    const name = document.getElementById('tournament-name').value.trim();
-
-    const minRank = document.getElementById('tournament-min-rank').value;
-
-    const password = document.getElementById('tournament-password').value.trim();
-    const entryFee = parseInt(document.getElementById('tournament-entry-fee').value) || 0;
-    const currency = document.getElementById('tournament-currency').value;
-    const formatMatch = document.getElementById('tournament-format').value;
-    const subsLimit = document.getElementById('tournament-subs').value;
-
-
-    if (entryFee > 0) {
-        if (state.economy[currency] < entryFee) {
-            return showAlert(currency === 'coins' ? "Monedas insuficientes para la entrada." : "Premium insuficiente para la entrada.");
-        }
+    if (filtered.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="7" class="text-center py-8 text-slate-500 text-xs italic">No hay torneos disponibles</td></tr>';
+        return;
     }
 
-    try {
-        if (entryFee > 0) {
-            state.economy[currency] -= entryFee;
-            updateUI();
-            await db.collection('users').doc(auth.currentUser.uid).update({
-                economy: state.economy
-            });
-        }
+    tbody.innerHTML = filtered.map(t => {
+        const pool = Number(t.prizePool) || 0;
+        const fee = Number(t.entryFee) || 0;
+        const poolClass = pool > 0 ? (t.currency === 'premium' ? 'text-yellow-400' : 'text-green-400') : 'text-slate-500';
+        return `
+        <tr class="hover:bg-[#1c1c28] transition border-b border-[#313145]">
+            <td class="pl-4 py-3 text-xs font-bold text-white uppercase tracking-widest">
+                <div>${escapeHTML(t.name)}</div>
+                <div class="text-[9px] text-slate-400 normal-case mt-0.5" style="letter-spacing: 0;">Formato: ${escapeHTML(t.format) || '-'} | Cambios: ${escapeHTML(t.subsLimit) || '-'} | Entrada: ${fee > 0 ? formatTournamentMoney(fee, t.currency) : 'Gratis'}</div>
+            </td>
+            <td class="text-center text-xs font-mono font-bold ${poolClass}">${pool > 0 ? formatTournamentMoney(pool, t.currency) : '-'}</td>
+            <td class="text-center text-xs text-sky-400 font-bold">${escapeHTML(t.creatorName)}</td>
+            <td class="text-center text-xs text-slate-300 font-mono">${(t.participants || []).length}</td>
+            <td class="text-center text-xs text-slate-300 uppercase">${escapeHTML(t.minRank)}</td>
+            <td class="text-center text-xs">${t.isPrivate || t.password ? 'Privado' : '-'}</td>
+            <td class="pr-4"><div class="flex gap-1">${getTournamentActions(t)}</div></td>
+        </tr>`;
+    }).join('');
+}
 
-        await db.collection('tournaments').add({
-            name: name,
-            minRank: minRank,
-            password: password,
-
-            creatorUid: auth.currentUser.uid,
-
-            creatorName: state.auth.user,
-
-            participants: [auth.currentUser.uid],
-
-            createdAt: firebase.firestore.FieldValue.serverTimestamp()
-
-        
-        });
-
-
-
-        showAlert("Torneo creado con éxito.");
-
-        document.getElementById('modal-create-tournament').classList.add('hidden');
-
-        document.getElementById('create-tournament-form').reset();
-
-    
-    } catch (err) {
-
-        console.error("Error creating tournament", err);
-
-        showAlert("Error al crear el torneo.");
-
-    
-    }
-
-
+document.getElementById('tournaments-tbody').addEventListener('click', (e) => {
+    const button = e.target.closest('[data-tournament-action]');
+    if (!button) return;
+    const t = currentTournaments.find(x => x.id === button.dataset.tournamentId);
+    if (!t) return;
+    const action = button.dataset.tournamentAction;
+    if (action === 'join') confirmJoinTournament(t);
+    else if (action === 'leave') leaveTournament(t.id);
+    else if (action === 'resolve') openResolveTournamentModal(t);
+    else if (action === 'claim') claimTournamentPrize(t.id);
+    else if (action === 'delete') confirmDeleteTournament(t);
 });
 
+window.openCreateTournamentModal = function () {
+    document.getElementById('modal-create-tournament').classList.remove('hidden');
+}
 
-
-window.resolveTournament = async function(tid) {
-    const t = currentTournaments.find(x => x.id === tid);
-    if (!t || !t.prizePool || t.prizePool <= 0) return showAlert("Este torneo no tiene bote acumulado.");
-    
-    const winnerName = prompt(`REPARTO DEL BOTE: ${t.prizePool} ${t.currency === 'premium' ? 'Premium' : 'Monedas'} \n\nEscribe "YO" para quedártelo, o el NOMBRE EXACTO del jugador ganador (ej: User123):`);
-    if (!winnerName) return;
-    
+// Mueve monedas y cambia el torneo a la vez: o se guarda todo o no se guarda nada.
+// `change(tx, ref, torneo)` comprueba y escribe el torneo, y devuelve cuánto ganan (+) o pagan (-) las monedas.
+async function runTournamentTransaction(tid, currency, change) {
+    if (tournamentBusy) return false;
+    tournamentBusy = true;
     try {
-        if (winnerName.toUpperCase() === 'YO' || winnerName === state.auth.user) {
-            state.economy[t.currency] += t.prizePool;
-            updateUI();
-            await db.collection('users').doc(auth.currentUser.uid).update({ economy: state.economy });
-            await db.collection('tournaments').doc(tid).delete();
-            showAlert(`¡Has reclamado el Bote de ${t.prizePool}! Torneo cerrado.`);
-        } else {
-            const snap = await db.collection('users').where('auth.user', '==', winnerName).limit(1).get();
-            if (snap.empty) return showAlert("Jugador no encontrado. Revisa las mayúsculas (sensible a Exact Match).");
-            
-            const winnerDoc = snap.docs[0];
-            const wData = winnerDoc.data();
-            
-            if (!wData.economy) wData.economy = { coins: 50000000, premium: 0 };
-            wData.economy[t.currency] = (wData.economy[t.currency] || 0) + t.prizePool;
-            
-            await db.collection('users').doc(winnerDoc.id).update({ economy: wData.economy });
-            await db.collection('tournaments').doc(tid).delete();
-            showAlert(`Bote de ${t.prizePool} entregado a ${winnerName}. Torneo cerrado exitosamente.`);
+        const ref = db.collection('tournaments').doc(tid);
+        const userRef = db.collection('users').doc(auth.currentUser.uid);
+        const amount = await db.runTransaction(async tx => {
+            const doc = await tx.get(ref);
+            const diff = await change(tx, ref, doc.exists ? doc.data() : null);
+            if (diff !== 0) tx.update(userRef, { economy: { ...state.economy, [currency]: state.economy[currency] + diff } });
+            return diff;
+        });
+        state.economy[currency] += amount;
+        saveState();
+        return true;
+    } catch (err) {
+        if (err.userMessage) showAlert(err.userMessage);
+        else {
+            console.error('Error en el torneo:', err);
+            showAlert('No se ha podido completar la operación. No se ha movido ninguna moneda.');
         }
-    } catch(err) {
-        console.error(err);
-        showAlert("Error crítico al repartir el bote.");
+        return false;
+    } finally {
+        tournamentBusy = false;
     }
+}
+
+function tournamentError(message) {
+    return Object.assign(new Error(message), { userMessage: message });
+}
+
+// La contraseña nunca se guarda: solo su resumen, mezclado con el id del torneo
+async function hashTournamentPassword(tid, password) {
+    const bytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`${tid}:${password}`));
+    return [...new Uint8Array(bytes)].map(b => b.toString(16).padStart(2, '0')).join('');
+}
+
+document.getElementById('create-tournament-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (!state || !auth.currentUser) return;
+    const value = id => document.getElementById(id).value;
+    const name = value('tournament-name').trim();
+    const password = value('tournament-password').trim();
+    const currency = value('tournament-currency') === 'premium' ? 'premium' : 'coins';
+    const entryFee = Number(value('tournament-entry-fee') || 0);
+
+    if (!name) return showAlert('Escribe un nombre para el torneo.');
+    if (!Number.isSafeInteger(entryFee) || entryFee < 0) return showAlert('La entrada debe ser un número entero, 0 o mayor.');
+    if (state.economy[currency] < entryFee) return showAlert('No tienes suficientes monedas para la entrada.');
+
+    const uid = auth.currentUser.uid;
+    const ref = db.collection('tournaments').doc();
+    const hash = password ? await hashTournamentPassword(ref.id, password) : null;
+    const created = await runTournamentTransaction(ref.id, currency, (tx) => {
+        tx.set(ref, {
+            name,
+            minRank: value('tournament-min-rank'),
+            format: value('tournament-format'),
+            subsLimit: value('tournament-subs'),
+            currency,
+            entryFee,
+            prizePool: entryFee,
+            isPrivate: Boolean(password),
+            status: 'open',
+            creatorUid: uid,
+            creatorName: state.auth.user,
+            participants: [uid],
+            players: { [uid]: state.auth.user }, // uid -> nombre
+            createdAt: firebase.firestore.FieldValue.serverTimestamp()
+        });
+        if (hash) tx.set(ref.collection('private').doc('password'), { hash });
+        return -entryFee;
+    });
+    if (!created) return;
+    showAlert('Torneo creado con éxito.');
+    document.getElementById('modal-create-tournament').classList.add('hidden');
+    document.getElementById('create-tournament-form').reset();
+});
+
+function confirmJoinTournament(t) {
+    if (t.isPrivate) {
+        document.getElementById('join-tournament-id').value = t.id;
+        document.getElementById('join-tournament-password').value = '';
+        document.getElementById('modal-join-tournament').classList.remove('hidden');
+    } else if (t.entryFee > 0) {
+        showConfirm(`La entrada cuesta ${formatTournamentMoney(t.entryFee, t.currency)} (monedas ficticias). ¿Quieres unirte?`, () => joinTournament(t.id));
+    } else {
+        joinTournament(t.id);
+    }
+}
+
+window.submitJoinPrivateTournament = async function () {
+    const password = document.getElementById('join-tournament-password').value.trim();
+    if (!password) return showAlert('Escribe la contraseña del torneo.');
+    document.getElementById('modal-join-tournament').classList.add('hidden');
+    await joinTournament(document.getElementById('join-tournament-id').value, password);
+}
+
+window.joinTournament = async function (tid, password) {
+    const listed = currentTournaments.find(x => x.id === tid);
+    if (!state || !auth.currentUser || !listed) return;
+    const uid = auth.currentUser.uid;
+
+    // Contraseña: las reglas de Firestore rechazan el resumen si no coincide
+    if (listed.isPrivate) {
+        try {
+            const hash = await hashTournamentPassword(tid, password || '');
+            await db.collection('tournaments').doc(tid).collection('joins').doc(uid).set({ hash });
+        } catch (err) {
+            return showAlert(err.code === 'permission-denied' ? 'Contraseña incorrecta.' : 'No se ha podido comprobar la contraseña.');
+        }
+    }
+
+    const joined = await runTournamentTransaction(tid, listed.currency, (tx, ref, t) => {
+        if (!t || t.status !== 'open') throw tournamentError('Este torneo ya no está abierto.');
+        if (t.participants.includes(uid)) throw tournamentError('Ya estás inscrito en este torneo.');
+        if (t.participants.length >= MAX_TOURNAMENT_PLAYERS) throw tournamentError('El torneo está completo.');
+        if (getRankIndex(state.competitive.rank) < getRankIndex(t.minRank)) throw tournamentError('Tu rango es demasiado bajo para este torneo.');
+        if (state.economy[t.currency] < t.entryFee) throw tournamentError('No tienes suficientes monedas para la entrada.');
+        tx.update(ref, {
+            participants: [...t.participants, uid],
+            players: { ...t.players, [uid]: state.auth.user },
+            prizePool: t.prizePool + t.entryFee
+        });
+        return -t.entryFee;
+    });
+    if (joined) showAlert('Te has inscrito al torneo.');
+}
+
+// Salir devuelve la entrada. Si sale el creador, el torneo se cancela para todos.
+async function leaveTournament(tid) {
+    const listed = currentTournaments.find(x => x.id === tid);
+    if (!listed) return;
+    const uid = auth.currentUser.uid;
+    const left = await runTournamentTransaction(tid, listed.currency, (tx, ref, t) => {
+        if (!t || !['open', 'cancelled'].includes(t.status)) throw tournamentError('Este torneo ya ha terminado.');
+        if (!t.participants.includes(uid)) throw tournamentError('Ya no estás inscrito en este torneo.');
+        const players = { ...t.players };
+        delete players[uid];
+        tx.update(ref, {
+            participants: t.participants.filter(p => p !== uid),
+            players,
+            prizePool: t.prizePool - t.entryFee,
+            status: t.creatorUid === uid ? 'cancelled' : t.status
+        });
+        return t.entryFee;
+    });
+    if (left) showAlert(listed.entryFee > 0 ? 'Has salido del torneo y has recuperado la entrada.' : 'Has salido del torneo.');
+}
+
+function confirmDeleteTournament(t) {
+    const others = t.status === 'open' && t.participants.length > 1;
+    const message = others
+        ? '¿Cancelar el torneo? Cada participante podrá recuperar su entrada.'
+        : '¿Seguro que quieres eliminar tu torneo?';
+    showConfirm(message, () => others ? leaveTournament(t.id) : deleteTournament(t.id));
 }
 
 window.deleteTournament = async function (tid) {
-
-    showConfirm("¿Seguro que quieres eliminar tu torneo?", async () => {
-
-        try {
-
-            await db.collection('tournaments').doc(tid).delete();
-
-            showAlert("Torneo eliminado.");
-
-        
-        } catch (err) {
-
-            console.error("Error deleting", err);
-
-        
-        }
-
-    
+    const listed = currentTournaments.find(x => x.id === tid);
+    if (!listed) return;
+    const deleted = await runTournamentTransaction(tid, listed.currency || 'coins', (tx, ref, t) => {
+        if (!t) throw tournamentError('Este torneo ya no existe.');
+        const alone = t.status === 'open' && t.participants.length === 1;
+        if (t.status && t.status !== 'claimed' && t.prizePool > 0 && !alone) throw tournamentError('Todavía hay monedas por devolver o cobrar en este torneo.');
+        tx.delete(ref);
+        return alone ? t.entryFee : 0;
     });
-
-
+    if (deleted) showAlert('Torneo eliminado.');
 }
 
-
-
-window.promptJoinTournament = function (tid, reqRank) {
-
-    document.getElementById('join-tournament-id').value = tid;
-
-    document.getElementById('join-tournament-req-rank').value = reqRank;
-
-    document.getElementById('join-tournament-password').value = "";
-
-    document.getElementById('modal-join-tournament').classList.remove('hidden');
-
-
+function openResolveTournamentModal(t) {
+    document.getElementById('resolve-tournament-id').value = t.id;
+    document.getElementById('resolve-tournament-winner').innerHTML = t.participants
+        .map(uid => `<option value="${escapeHTML(uid)}">${escapeHTML(t.players[uid])}</option>`).join('');
+    document.getElementById('modal-resolve-tournament').classList.remove('hidden');
 }
 
-
-
-window.submitJoinPrivateTournament = async function () {
-
-    const tid = document.getElementById('join-tournament-id').value;
-
-    const pwd = document.getElementById('join-tournament-password').value;
-
-
-
-    const t = currentTournaments.find(x => x.id === tid);
-
-    if (!t) return;
-
-
-
-    if (t.password !== pwd) {
-
-        return showAlert("Contraseña incorrecta.");
-
-    
-    }
-
-
-
-    document.getElementById('modal-join-tournament').classList.add('hidden');
-
-    joinTournament(tid);
-
-
+window.resolveTournament = async function () {
+    const tid = document.getElementById('resolve-tournament-id').value;
+    const winnerUid = document.getElementById('resolve-tournament-winner').value;
+    document.getElementById('modal-resolve-tournament').classList.add('hidden');
+    let winnerName = '';
+    const resolved = await runTournamentTransaction(tid, 'coins', (tx, ref, t) => {
+        if (!t || t.status !== 'open') throw tournamentError('Este torneo ya no está abierto.');
+        if (!t.participants.includes(winnerUid)) throw tournamentError('Ese jugador ya no está en el torneo.');
+        winnerName = t.players[winnerUid];
+        tx.update(ref, { status: 'finished', winnerUid, winnerName });
+        return 0;
+    });
+    if (resolved) showAlert(`${winnerName} gana el torneo. Si hay bote, lo cobrará desde la lista de torneos.`);
 }
 
-
-
-window.joinTournament = async function (tid) {
-
-    if (!state || !auth.currentUser) return;
-
-    try {
-
-        await db.collection('tournaments').doc(tid).update({
-
-            participants: firebase.firestore.FieldValue.arrayUnion(auth.currentUser.uid)
-
-        
-        });
-
-        showAlert("Te has inscrito al torneo.");
-
-    
-    } catch (err) {
-
-        console.error("Error joining", err);
-
-        showAlert("Error al unirte al torneo.");
-
-    
-    }
-
-
+// El premio lo cobra el propio ganador: nadie puede escribir en la partida de otro
+async function claimTournamentPrize(tid) {
+    const listed = currentTournaments.find(x => x.id === tid);
+    if (!listed) return;
+    const claimed = await runTournamentTransaction(tid, listed.currency, (tx, ref, t) => {
+        if (!t || t.status !== 'finished' || t.winnerUid !== auth.currentUser.uid) throw tournamentError('Este bote ya no se puede cobrar.');
+        tx.update(ref, { status: 'claimed' });
+        return t.prizePool;
+    });
+    if (claimed) showAlert(`¡Enhorabuena! Has cobrado ${formatTournamentMoney(listed.prizePool, listed.currency)} (monedas ficticias).`);
 }
 
 /* =========================================================================
