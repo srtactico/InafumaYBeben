@@ -1338,9 +1338,19 @@ function cleanState(s) {
     }
 
     // Plantilla a prueba de errores
-    if (!s.roster || s.roster.length < 11) {
-        const randomRoster = generateRandomInitialRoster();
-        s.roster = randomRoster;
+    if (!Array.isArray(s.roster)) s.roster = [];
+    s.roster = s.roster.filter(Boolean);
+    const emptyRoster = s.roster.length === 0;
+    if (s.roster.length < 11) {
+        // Completar hasta 11 sin tocar los jugadores que ya tiene el club
+        const ownedIds = new Set(s.roster.map(p => p.id));
+        const extras = [...generateRandomInitialRoster(), ...generateRandomInitialRoster()];
+        for (const p of extras) {
+            if (s.roster.length >= 11) break;
+            if (ownedIds.has(p.id)) continue;
+            ownedIds.add(p.id);
+            s.roster.push(p);
+        }
     }
     s.roster.forEach(p => {
         if (p.con === undefined) p.con = 100;
@@ -1348,7 +1358,13 @@ function cleanState(s) {
         if (p.injuryMatches === undefined) p.injuryMatches = 0;
     });
 
-    if (!s.lineup || s.lineup.length !== 11) s.lineup = s.roster.slice(0, 11).map(p => p.id);
+    if (emptyRoster || !Array.isArray(s.lineup) || s.lineup.length !== 11) {
+        s.lineup = s.roster.slice(0, 11).map(p => p.id);
+    } else {
+        // Vaciar los puestos de jugadores que ya no están o que aparecen dos veces
+        const rosterIds = new Set(s.roster.map(p => p.id));
+        s.lineup = s.lineup.map((id, i, all) => rosterIds.has(id) && all.indexOf(id) === i ? id : null);
+    }
     if (!s.formation) s.formation = '4-4-2';
 
     // Asegurar estructura del escudo del equipo de usuario
@@ -1380,44 +1396,72 @@ window.onload = () => {
     // Escuchar cambios de autenticación de Firebase
     auth.onAuthStateChanged(async (user) => {
         if (user) {
-            const fallbackUser = user.displayName || (user.email ? user.email.split('@')[0] : 'Manager');
-            try {
-                const doc = await db.collection('users').doc(user.uid).get();
-                if (doc.exists) {
-                    state = cleanState(doc.data());
-                } else {
-                    state = cleanState({ auth: { user: fallbackUser }, team: null, economy: { coins: 50000000, premium: 0 } });
-                    db.collection('users').doc(user.uid).set(JSON.parse(JSON.stringify(state))).catch(() => { });
-                }
-                // Connect to PVP server immediately to support friend invites
-                if (!pvpSocket || !pvpSocket.connected) {
-                    pvpSocket = io(PVP_SERVER_URL, { transports: ['websocket', 'polling'] });
-                    pvpSocket.on('connect', () => {
-                        pvpSocket.emit('register_user', { uid: user.uid, username: state.auth.user });
-                        if (typeof setupPrivateMatchSocketEvents === 'function') setupPrivateMatchSocketEvents(pvpSocket);
-                    });
-                } else {
-                    pvpSocket.emit('register_user', { uid: user.uid, username: state.auth.user });
-                }
-            } catch (err) {
-                console.error('Error al cargar estado desde Firestore:', err);
-                state = cleanState({ auth: { user: fallbackUser }, team: null, economy: { coins: 50000000, premium: 0 } });
-            }
+            await openUserSession(user);
+            return;
         }
+        if (state) return; // Cierre de sesión: logout() ya recarga la página
         routeView();
     });
 };
 
+// Carga la partida de la cuenta. Si la lectura falla NO se crea una partida nueva:
+// así un fallo de conexión nunca puede sobrescribir la partida guardada.
+let stateUid = null;        // Cuenta a la que pertenece `state`
+let authNameHint = null;    // Nombre escrito en el formulario (con mayúsculas y acentos)
+let sessionLoad = null;     // Carga en curso, para no leer dos veces a la vez
+
+function openUserSession(user) {
+    if (state && stateUid === user.uid) return Promise.resolve(true);
+    if (sessionLoad && sessionLoad.uid === user.uid) return sessionLoad.promise;
+
+    const promise = loadUserSession(user).finally(() => { sessionLoad = null; });
+    sessionLoad = { uid: user.uid, promise };
+    return promise;
+}
+
+async function loadUserSession(user) {
+    const name = authNameHint || user.displayName || (user.email ? user.email.split('@')[0] : 'Manager');
+    try {
+        const ref = db.collection('users').doc(user.uid);
+        const doc = await ref.get();
+        if (doc.exists) {
+            state = cleanState(doc.data());
+            if (!state.auth) state.auth = { user: name };
+        } else {
+            const newState = cleanState({ auth: { user: name }, team: null, economy: { coins: 50000000, premium: 0 } });
+            await ref.set(JSON.parse(JSON.stringify(newState)));
+            state = newState;
+        }
+        stateUid = user.uid;
+    } catch (err) {
+        console.error('Error al cargar la partida:', err);
+        state = null;
+        stateUid = null;
+        routeView();
+        showConfirm('No se ha podido cargar tu partida. Tus datos guardados no se han tocado. ¿Quieres intentarlo otra vez?', () => openUserSession(user));
+        return false;
+    }
+    connectPvpSocket(); // Conectado desde el principio para recibir retos de amigos
+    routeView();
+    return true;
+}
+
+// Otros jugadores escriben en estos campos (solicitudes de amistad). Se guardan aparte
+// con arrayUnion/arrayRemove para que guardar la partida no los borre.
+const SHARED_STATE_FIELDS = ['friends', 'friendRequests'];
+
 function saveState() {
     if (!state || !state.team) return;
     const user = auth.currentUser;
-    if (user) {
+    if (user && user.uid === stateUid) {
         try {
             // Verify integrity before saving
             if (isNaN(state.economy.coins) || state.economy.coins < 0) state.economy.coins = 0;
             if (isNaN(state.economy.premium) || state.economy.premium < 0) state.economy.premium = 0;
             
-            db.collection('users').doc(user.uid).set(JSON.parse(JSON.stringify(state)))
+            const data = JSON.parse(JSON.stringify(state));
+            const ownFields = Object.keys(data).filter(field => !SHARED_STATE_FIELDS.includes(field));
+            db.collection('users').doc(user.uid).set(data, { mergeFields: ownFields })
                 .catch(err => console.error('Error al guardar en Firestore:', err));
         } catch (e) {
             console.error("Critical error in saveState:", e);
@@ -1460,13 +1504,11 @@ document.getElementById('register-form').addEventListener('submit', (e) => {
         return showAlert('Por favor ingresa un nombre de usuario válido sin espacios especiales.');
     }
 
+    authNameHint = user;
     auth.createUserWithEmailAndPassword(email, pass)
         .then((cred) => {
-            state = cleanState({ auth: { user }, team: null, economy: { coins: 50000000, premium: 0 } });
-            // Guardar estado inicial en Firestore
-            db.collection('users').doc(cred.user.uid).set(JSON.parse(JSON.stringify(state)));
             initBgMusic();
-            routeView();
+            return openUserSession(cred.user);
         })
         .catch((err) => {
             if (err.code === 'auth/email-already-in-use') showAlert('El usuario ya existe.');
@@ -1486,25 +1528,11 @@ document.getElementById('login-form').addEventListener('submit', (e) => {
         return showAlert('Por favor ingresa tu nombre de usuario válido.');
     }
 
+    authNameHint = u;
     auth.signInWithEmailAndPassword(email, p)
-        .then(async (cred) => {
-            // Login exitoso — intentar descargar estado desde Firestore
-            try {
-                const doc = await db.collection('users').doc(cred.user.uid).get();
-                if (doc.exists) {
-                    state = cleanState(doc.data());
-                } else {
-                    // Si no existe documento (cuenta legacy), crear uno nuevo
-                    state = cleanState({ auth: { user: u }, team: null, economy: { coins: 50000000, premium: 0 } });
-                    db.collection('users').doc(cred.user.uid).set(JSON.parse(JSON.stringify(state))).catch(() => { });
-                }
-            } catch (firestoreErr) {
-                console.error('Firestore no disponible, usando estado local:', firestoreErr);
-                // Crear estado local si Firestore falla
-                state = cleanState({ auth: { user: u }, team: null, economy: { coins: 50000000, premium: 0 } });
-            }
+        .then((cred) => {
             initBgMusic();
-            routeView();
+            return openUserSession(cred.user);
         })
         .catch((err) => {
             if ([
@@ -1579,7 +1607,6 @@ document.getElementById('setup-form').addEventListener('submit', (e) => {
     if (!state.inbox) state.inbox = [];
     addEmail('Directiva', 'Bienvenido a LaLiga Tussi', `Míster ${state.team.manager}, la temporada consta de 38 jornadas (Ida y Vuelta). Abre tu sobre inicial para conocer a tu plantilla.`);
     initBgMusic();
-    saveState();
 
     // Generate starter pack (14 players) and show reveal animation
     const starterCards = generateStarterPackCards();
@@ -1591,28 +1618,29 @@ document.getElementById('setup-form').addEventListener('submit', (e) => {
         bonuses.push([]); // No bonuses for starter pack
     }
 
-    startPackReveal(sobres, bonuses, true, function () {
-        // After reveal complete, set lineup from roster
-        // Pick the first 11 in position order: 1 POR, 4 DEF, 4 MED, 2 DEL
-        const por = state.roster.filter(p => p.pos === 'POR').slice(0, 1);
-        const def = state.roster.filter(p => p.pos === 'DEF').slice(0, 4);
-        const med = state.roster.filter(p => p.pos === 'MED').slice(0, 4);
-        const del = state.roster.filter(p => p.pos === 'DEL').slice(0, 2);
-        const xi = [...por, ...def, ...med, ...del];
-        state.lineup = xi.map(p => p.id);
-
-        // Ensure we have 11
-        if (state.lineup.length < 11) {
-            const remaining = state.roster.filter(p => !state.lineup.includes(p.id));
-            while (state.lineup.length < 11 && remaining.length > 0) {
-                state.lineup.push(remaining.shift().id);
-            }
-        }
-
-        saveState();
-        routeView();
-    });
+    grantPackContents(sobres, bonuses);
+    setStarterLineup();
+    saveState();
+    startPackReveal(sobres, bonuses, true, routeView);
 });
+
+function setStarterLineup() {
+    // Pick the first 11 in position order: 1 POR, 4 DEF, 4 MED, 2 DEL
+    const por = state.roster.filter(p => p.pos === 'POR').slice(0, 1);
+    const def = state.roster.filter(p => p.pos === 'DEF').slice(0, 4);
+    const med = state.roster.filter(p => p.pos === 'MED').slice(0, 4);
+    const del = state.roster.filter(p => p.pos === 'DEL').slice(0, 2);
+    const xi = [...por, ...def, ...med, ...del];
+    state.lineup = xi.map(p => p.id);
+
+    // Ensure we have 11
+    if (state.lineup.length < 11) {
+        const remaining = state.roster.filter(p => !state.lineup.includes(p.id));
+        while (state.lineup.length < 11 && remaining.length > 0) {
+            state.lineup.push(remaining.shift().id);
+        }
+    }
+}
 
 window.logout = function () { auth.signOut().then(() => { state = null; location.reload(); }).catch(err => console.error('Error al cerrar sesión:', err)); }
 
@@ -1759,6 +1787,7 @@ let pvpSocket = null;
 let pvpRoomId = null;
 let pvpSide = null; // 'home' o 'away'
 let pvpMatchFinished = false;
+let localMatchActive = false; // true desde que empieza un partido local hasta que se sale de él
 
 window.showPlayModeSelect = function () {
     // Mostrar la pantalla de selección de modo al pulsar JUGAR
@@ -1795,11 +1824,76 @@ const PVP_SERVER_URL = window.location.hostname === 'localhost' || window.locati
     ? 'http://localhost:3001'
     : 'https://inafumaybeben1.onrender.com';
 
+let pvpSearchMode = null;      // Modo que se está buscando, o null
+let outgoingInvite = false;    // true mientras un amigo no responde a nuestro reto
+
+// Datos del equipo que necesita el servidor para jugar
+function getPvpTeamPayload() {
+    return {
+        teamName: state.team.name,
+        managerName: state.team.manager,
+        roster: getStartingXI(),
+        lineup: state.lineup,
+        badge: { shape: state.team.shape, c1: state.team.c1, c2: state.team.c2, pattern: state.team.pattern }
+    };
+}
+
+// Devuelve el motivo por el que no se puede jugar, o null si la alineación es válida
+function getLineupProblem() {
+    const players = state.lineup.map(id => state.roster.find(p => p.id === id)).filter(Boolean);
+    if (players.length < 11) return 'Plantilla incompleta. Asigna a 11 titulares en Tácticas.';
+    const injured = players.find(p => p.injuryMatches > 0);
+    if (injured) return `${injured.name} está lesionado. Cámbialo en Tácticas antes de jugar.`;
+    const suspended = players.find(p => p.suspension > 0);
+    if (suspended) return `${suspended.name} está sancionado. Cámbialo en Tácticas antes de jugar.`;
+    return null;
+}
+
+function joinPvpLobby() {
+    document.getElementById('pvp-search-status').textContent = 'Buscando rival...';
+    pvpSocket.emit('join_lobby', { ...getPvpTeamPayload(), mode: pvpSearchMode });
+}
+
+// Una única conexión por sesión: sirve para retos de amigos y para buscar partido
+function connectPvpSocket() {
+    if (pvpSocket || typeof io !== 'function') return;
+    pvpSocket = io(PVP_SERVER_URL, { transports: ['websocket', 'polling'] });
+    bindPvpMatchEvents(pvpSocket);
+    bindInviteEvents(pvpSocket);
+    pvpSocket.on('connect', () => {
+        if (auth.currentUser) pvpSocket.emit('register_user', { uid: auth.currentUser.uid, username: state.auth.user });
+        if (pvpSearchMode) joinPvpLobby();
+    });
+}
+
+// Corta la conexión (el servidor nos saca de la cola o del partido) y abre una nueva
+function resetPvpSocket() {
+    if (pvpSocket) {
+        pvpSocket.off();
+        pvpSocket.disconnect();
+        pvpSocket = null;
+    }
+    pvpSearchMode = null;
+    outgoingInvite = false;
+    connectPvpSocket();
+}
+
 function startMultiplayerSearch(mode) {
+    const problem = getLineupProblem();
+    if (problem) {
+        routeView();
+        return showAlert(problem);
+    }
+    cancelOutgoingInvite();
     document.getElementById('pvp-searching-overlay').classList.remove('hidden');
     document.getElementById('pvp-search-status').textContent = 'Conectando al servidor...';
+    pvpSearchMode = mode;
+    if (pvpSocket && pvpSocket.connected) joinPvpLobby();
+    else connectPvpSocket();
+}
 
-    pvpMatchFinished = false;
+// Eventos del partido online. Se conectan una sola vez por conexión.
+function bindPvpMatchEvents(pvpSocket) {
 
     // PVP match state (mirrors local matchState structure)
     let pvpMatchState = {
@@ -1989,34 +2083,33 @@ function startMultiplayerSearch(mode) {
         window._pvpEvents = pvpMatchState.events;
     }
 
-    // Conectar al servidor PvP (usar existente si ya está conectado)
-    if (!pvpSocket || !pvpSocket.connected) {
-        pvpSocket = io(PVP_SERVER_URL, { transports: ['websocket', 'polling'] });
-    }
-
-    const onConnectHandler = () => {
-        document.getElementById('pvp-search-status').textContent = 'Buscando rival...';
-
-        // Registrar de nuevo por seguridad si se reconecta
-        if (auth.currentUser) {
-            pvpSocket.emit('register_user', { uid: auth.currentUser.uid, username: state.auth.user });
-        }
-
-        pvpSocket.emit('join_lobby', {
-            teamName: state.team.name,
-            managerName: state.team.manager,
-            roster: state.roster,
-            lineup: state.lineup,
-            badge: { shape: state.team.shape, c1: state.team.c1, c2: state.team.c2 }
-        });
-    };
-
-    if (pvpSocket.connected) onConnectHandler();
-    else pvpSocket.on('connect', onConnectHandler);
-
     pvpSocket.on('connect_error', () => {
         document.getElementById('pvp-search-status').textContent = 'Error: Servidor no disponible';
     });
+
+    // El servidor no acepta la alineación u otro dato: salir de la búsqueda y explicarlo
+    pvpSocket.on('match_error', (data) => {
+        pvpSearchMode = null;
+        outgoingInvite = false;
+        document.getElementById('pvp-searching-overlay').classList.add('hidden');
+        routeView();
+        showAlert(data.message);
+    });
+
+    // Se corta la conexión a mitad de partido: el servidor ya lo ha cerrado
+    pvpSocket.on('disconnect', () => {
+        if (!pvpRoomId || pvpMatchFinished) return;
+        pvpMatchFinished = true;
+        pvpStopPitchAnimation();
+        showPvpPostMatch('CONEXIÓN PERDIDA', 'Se ha cortado la conexión con el servidor y el partido se ha cerrado.');
+    });
+
+    function showPvpPostMatch(result, detail) {
+        document.getElementById('pvp-halftime-actions').classList.add('hidden');
+        document.getElementById('pvp-post-match').classList.remove('hidden');
+        document.getElementById('pvp-result-text').textContent = result;
+        document.getElementById('pvp-rewards-text').textContent = detail;
+    }
 
     pvpSocket.on('lobby_waiting', (data) => {
         document.getElementById('pvp-search-status').textContent = data.message;
@@ -2026,81 +2119,20 @@ function startMultiplayerSearch(mode) {
     pvpSocket.on('match_start', (data) => {
         pvpRoomId = data.roomId;
         pvpSide = data.you;
+        pvpMatchFinished = false;
+        pvpSearchMode = null;
+        outgoingInvite = false;
+        pending1v1Invite = null;
+        currentGameMode = data.mode || currentGameMode;
+        document.getElementById('modal-1v1-invite').classList.add('hidden');
+        document.getElementById('app-layout').classList.add('hidden');
+        closeAlert();
+        closeSubpage();
 
         document.getElementById('pvp-searching-overlay').classList.add('hidden');
 
         document.querySelectorAll('.view-section').forEach(el => el.classList.add('hidden'));
         document.getElementById('pvp-match-modal').classList.remove('hidden');
-        window.inviteFriend1v1 = function (targetUid) {
-            if (!pvpSocket || !pvpSocket.connected) return showAlert("No estás conectado al servidor multiplayer.");
-            pvpSocket.emit('invite_friend', { targetUid: targetUid, senderName: state.auth.user, senderOvr: state.squadOvr || 50 });
-            showAlert("Invitación enviada. Esperando respuesta del jugador...");
-        }
-
-        window.setupPrivateMatchSocketEvents = function (sock) {
-            if (sock._privateEventsHooked) return;
-            sock._privateEventsHooked = true;
-
-            sock.on('receive_invite', (data) => {
-                pending1v1Invite = data;
-                const modal = document.getElementById('modal-1v1-invite');
-                if (modal) {
-                    document.getElementById('invite-sender-name').textContent = data.senderName;
-                    modal.classList.remove('hidden');
-                }
-            });
-
-            sock.on('invite_response', (data) => {
-                if (!data.accepted) {
-                    showAlert(data.message || "Invitación rechazada o fallida.");
-                }
-            });
-
-            sock.on('private_match_start', (data) => {
-                closeSubpage();
-                const mm = document.getElementById('match-modal');
-                if (mm) {
-                    mm.classList.remove('hidden');
-                    mm.style.display = 'flex';
-                }
-                simIsRanked = false;
-                simIsMultiplayer = true;
-                simMultiplayerRoom = data.room;
-                simMatchInProgress = true;
-                simLatestNarrativeTime = 0;
-
-                const homeLabel = data.isPlayer1 ? state.team.name : data.opponentName;
-                const awayLabel = data.isPlayer1 ? data.opponentName : state.team.name;
-                document.getElementById('sim-home-name').textContent = homeLabel;
-                document.getElementById('sim-away-name').textContent = awayLabel;
-                document.getElementById('sim-home-score').textContent = "0";
-                document.getElementById('sim-away-score').textContent = "0";
-                document.getElementById('match-narrative').innerHTML = "";
-
-                setTimeout(() => {
-                    if (typeof sendMultiplayerLineup === 'function') sendMultiplayerLineup();
-                }, 500);
-            });
-        }
-
-        // Hook inicial por si ya está conectado
-        if (pvpSocket && pvpSocket.connected) {
-            setupPrivateMatchSocketEvents(pvpSocket);
-        }
-
-        window.accept1v1Invite = function () {
-            if (!pending1v1Invite || !pvpSocket) return;
-            document.getElementById('modal-1v1-invite').classList.add('hidden');
-            pvpSocket.emit('respond_invite', { accepted: true, targetSocketId: pending1v1Invite.fromSocketId, senderName: state.auth.user });
-            pending1v1Invite = null;
-        }
-
-        window.reject1v1Invite = function () {
-            if (!pending1v1Invite || !pvpSocket) return;
-            document.getElementById('modal-1v1-invite').classList.add('hidden');
-            pvpSocket.emit('respond_invite', { accepted: false, targetSocketId: pending1v1Invite.fromSocketId });
-            pending1v1Invite = null;
-        }
         document.getElementById('pvp-halftime-actions').classList.add('hidden');
         document.getElementById('pvp-post-match').classList.add('hidden');
         setNowPlayingVisibility();
@@ -2222,7 +2254,7 @@ function startMultiplayerSearch(mode) {
         // Events
         if (data.eventType === 'home_goal') {
             const scorer = data.narrative.replace(/^.*perfecta de |^.*jugada de /i, '').replace(/\.$/, '') || 'Jugador';
-            pvpMatchState.events.push({ min: data.min, icon: '⚽', text: `GOL â€” ${scorer}`, side: 'home' });
+            pvpMatchState.events.push({ min: data.min, icon: '⚽', text: `GOL — ${escapeHTML(scorer)}`, side: 'home' });
             triggerGoalPopup({
                 type: 'GOAL',
                 team: 'home',
@@ -2234,7 +2266,7 @@ function startMultiplayerSearch(mode) {
             });
         } else if (data.eventType === 'away_goal') {
             const scorer = data.narrative.replace(/^.*perfecta de |^.*jugada de /i, '').replace(/\.$/, '') || 'Jugador';
-            pvpMatchState.events.push({ min: data.min, icon: '⚽', text: `GOL â€” ${scorer}`, side: 'away' });
+            pvpMatchState.events.push({ min: data.min, icon: '⚽', text: `GOL — ${escapeHTML(scorer)}`, side: 'away' });
             triggerGoalPopup({
                 type: 'GOAL',
                 team: 'away',
@@ -2246,7 +2278,8 @@ function startMultiplayerSearch(mode) {
             });
         }
         if (data.card) {
-            pvpMatchState.events.push({ min: data.min, icon: 'ðŸŸ¨', text: 'Tarjeta amarilla', side: data.card.side });
+            const isRed = data.card.type === 'red';
+            pvpMatchState.events.push({ min: data.min, icon: isRed ? '🟥' : '🟨', text: isRed ? 'Tarjeta roja' : 'Tarjeta amarilla', side: data.card.side });
         }
 
         // Narrativa
@@ -2254,7 +2287,7 @@ function startMultiplayerSearch(mode) {
         let cssClass = '';
         if (data.eventType === 'home_goal') cssClass = 'text-green-400 font-bold';
         else if (data.eventType === 'away_goal') cssClass = 'text-red-400 font-bold';
-        logDiv.innerHTML += `<div><span class="text-slate-500">${data.min}'</span> - <span class="${cssClass}">${data.narrative.split(' - ').slice(1).join(' - ') || data.narrative}</span></div>`;
+        logDiv.innerHTML += `<div><span class="text-slate-500">${data.min}'</span> - <span class="${cssClass}">${escapeHTML(data.narrative.split(' - ').slice(1).join(' - ') || data.narrative)}</span></div>`;
         logDiv.scrollTop = logDiv.scrollHeight;
 
         pvpUpdateMatchStatsUI(data.stats);
@@ -2278,7 +2311,8 @@ function startMultiplayerSearch(mode) {
         const logDiv = document.getElementById('pvp-match-narrative');
         logDiv.innerHTML += `<div class="text-blue-400 mt-2 text-xs italic">${data.message}</div>`;
         logDiv.scrollTop = logDiv.scrollHeight;
-        document.getElementById('pvp-halftime-actions').classList.add('hidden');
+        // Tras la charla hay que poder pulsar todavía "Jugar 2ª parte"
+        if (data.ready) document.getElementById('pvp-halftime-actions').classList.add('hidden');
     });
 
     pvpSocket.on('match_resume', (data) => {
@@ -2295,22 +2329,32 @@ function startMultiplayerSearch(mode) {
     pvpSocket.on('match_result', (data) => {
         pvpStopPitchAnimation();
         document.getElementById('pvp-post-match').classList.remove('hidden');
+        document.getElementById('pvp-halftime-actions').classList.add('hidden');
 
         const logDiv = document.getElementById('pvp-match-narrative');
-        logDiv.innerHTML += `<div class="mt-4 text-white font-bold uppercase border-t border-[#313145] pt-2">Fin del tiempo reglamentario.</div>`;
+        logDiv.innerHTML += `<div class="mt-4 text-white font-bold uppercase border-t border-[#313145] pt-2">${data.walkover ? 'El rival ha abandonado el partido.' : 'Fin del tiempo reglamentario.'}</div>`;
         logDiv.scrollTop = logDiv.scrollHeight;
 
         const rewards = data.yourRewards;
         let resultText = '';
-        if (rewards.result === 'win') resultText = 'ðŸ† ¡VICTORIA!';
-        else if (rewards.result === 'draw') resultText = 'ðŸ¤ EMPATE';
-        else resultText = 'ðŸ’” DERROTA';
+        if (data.walkover) resultText = '🏆 ¡VICTORIA POR ABANDONO!';
+        else if (rewards.result === 'win') resultText = '🏆 ¡VICTORIA!';
+        else if (rewards.result === 'draw') resultText = '🤝 EMPATE';
+        else resultText = '💔 DERROTA';
 
         document.getElementById('pvp-result-text').textContent = resultText;
         document.getElementById('pvp-rewards-text').innerHTML = `+€${(rewards.coins / 1000000).toFixed(1)}M | +${rewards.pts} PTS | REP: ${rewards.rep > 0 ? '+' : ''}${rewards.rep}`;
 
         const dugNarr = document.getElementById('pvp-fm-dugout-narrative');
         if (dugNarr) dugNarr.innerHTML = '<div class="text-amber-400 text-[10px] font-bold">Partido finalizado.</div>';
+
+        pvpMatchFinished = true;
+
+        // Los retos entre amigos son amistosos: no dan premios ni cuentan en las estadísticas
+        if (data.friendly) {
+            document.getElementById('pvp-rewards-text').textContent = 'Partido amistoso: sin premios ni puntos.';
+            return;
+        }
 
         if (rewards.result === 'win') state.stats.wins++;
         else if (rewards.result === 'draw') state.stats.draws++;
@@ -2363,13 +2407,24 @@ function startMultiplayerSearch(mode) {
             if (p) p.con = Math.max(30, p.con - 15);
         });
         state.roster.forEach(p => {
+            if (p.suspension > 0) p.suspension--;
             if (p.injuryMatches && p.injuryMatches > 0) {
                 p.injuryMatches--;
-                if (p.injuryMatches <= 0) p.con = 80; // Sale de lesión con 80%  
+                if (p.injuryMatches <= 0) p.con = 80; // Sale de lesión con 80%
             }
         });
 
-        pvpMatchFinished = true;
+        // Tarjetas de este partido, con las mismas reglas que en los partidos locales
+        (data.yourCards || []).forEach(card => {
+            const p = state.roster.find(x => x.id === card.playerId);
+            if (!p) return;
+            if (card.type === 'red') p.suspension = 2;
+            else {
+                p.yellowCards = (p.yellowCards || 0) + 1;
+                if (p.yellowCards >= 5) { p.suspension = 1; p.yellowCards = 0; }
+            }
+        });
+
         saveState();
     });
 
@@ -2377,12 +2432,9 @@ function startMultiplayerSearch(mode) {
     pvpSocket.on('opponent_disconnected', (data) => {
         if (pvpMatchFinished) return;
 
+        pvpMatchFinished = true;
         pvpStopPitchAnimation();
-        document.getElementById('pvp-searching-overlay').classList.add('hidden');
-        document.getElementById('pvp-halftime-actions').classList.add('hidden');
-        document.getElementById('pvp-post-match').classList.remove('hidden');
-        document.getElementById('pvp-result-text').textContent = 'ðŸ† ¡VICTORIA POR ABANDONO!';
-        document.getElementById('pvp-rewards-text').textContent = data.message;
+        showPvpPostMatch('PARTIDO CANCELADO', data.message);
     });
 }
 
@@ -2455,22 +2507,16 @@ window.pvpResumeMatch = function () {
 }
 
 window.cancelMultiplayerSearch = function () {
-    if (pvpSocket) {
-        pvpSocket.disconnect();
-        pvpSocket = null;
-    }
+    resetPvpSocket();
     document.getElementById('pvp-searching-overlay').classList.add('hidden');
     routeView();
 }
 
 window.exitPvpMatch = function () {
-    if (pvpSocket) {
-        pvpSocket.disconnect();
-        pvpSocket = null;
-    }
     pvpRoomId = null;
     pvpSide = null;
     pvpMatchFinished = false;
+    resetPvpSocket();
     document.querySelectorAll('.view-section').forEach(el => el.classList.add('hidden'));
     setNowPlayingVisibility();
     routeView();
@@ -2581,7 +2627,7 @@ function getBadgeHTML(name, shape, c1, c2, extraClass = "w-8 h-10 text-[10px]", 
     else if (pat === 'gradient') bg = `linear-gradient(180deg, ${col1}, ${col2})`;
     else bg = `linear-gradient(135deg, ${col1} 50%, ${col2} 50%)`;
     let iconHtml = ic ? `<span class="badge-icon">${ic}</span>` : '';
-    return `<div class="club-badge ${sh} ${extraClass}" style="background: ${bg};">${iconHtml}${n}</div>`;
+    return `<div class="club-badge ${sh} ${extraClass}" style="background: ${bg};">${iconHtml}${escapeHTML(n)}</div>`;
 }
 
 function updateUI() {
@@ -3088,6 +3134,15 @@ if (squadPager) {
 }
 
 let dragSrc = { id: null, slot: null };
+// Apunta en el partido los cambios hechos en el descanso
+function recordUserSubstitution(outId, inId) {
+    if (!localMatchActive) return;
+    const nameOf = id => state.roster.find(p => p.id === id)?.name;
+    const outName = nameOf(outId), inName = nameOf(inId);
+    if (!outName || !inName) return;
+    recordLocalMatchEvent('🔄', escapeHTML(`Entra ${inName}, sale ${outName}`), matchState.isHome ? 'home' : 'away');
+}
+
 window.dragStart = function (e, pId, slotIndex) {
     dragSrc = { id: pId, slot: slotIndex };
 
@@ -3155,7 +3210,7 @@ window.autoFillLineup = function () {
     };
     const targetLayout = posMap[state.formation];
     let newLineup = new Array(11).fill(null);
-    let availableRoster = [...state.roster].filter(p => !p.injuryMatches || p.injuryMatches <= 0).sort((a, b) => b.ovr - a.ovr);
+    let availableRoster = [...state.roster].filter(p => !(p.injuryMatches > 0) && !p.suspension).sort((a, b) => b.ovr - a.ovr);
 
     for (let i = 0; i < 11; i++) {
         let neededPos = targetLayout[i];
@@ -3267,7 +3322,10 @@ function renderTactics() {
 }
 
 /* Touch drag support for mobile tactics */
+const BENCH_LONG_PRESS_MS = 220; // En el banquillo hay que mantener pulsado; deslizar mueve la lista
+const TOUCH_SCROLL_TOLERANCE = 8;
 let touchDragData = { id: null, slot: null, ghost: null };
+let pendingBenchDrag = null; // { timer, x, y }
 const touchDragBindings = new WeakSet();
 
 function initTouchDrag() {
@@ -3280,28 +3338,54 @@ function initTouchDrag() {
         container.addEventListener('touchstart', handleTouchStart, { passive: false });
         container.addEventListener('touchmove', handleTouchMove, { passive: false });
         container.addEventListener('touchend', handleTouchEnd, { passive: false });
+        container.addEventListener('touchcancel', cancelTouchDrag);
+        // Evitar el menú y el arrastre propios del navegador mientras se usa el táctil
+        container.addEventListener('contextmenu', e => { if (touchDragData.ghost || pendingBenchDrag) e.preventDefault(); });
+        container.addEventListener('dragstart', e => {
+            if (touchDragData.ghost || pendingBenchDrag) { e.preventDefault(); e.stopPropagation(); }
+        }, true);
         touchDragBindings.add(container);
     });
 }
 
+function clearPendingBenchDrag() {
+    if (pendingBenchDrag) clearTimeout(pendingBenchDrag.timer);
+    pendingBenchDrag = null;
+}
+
+function cancelTouchDrag() {
+    clearPendingBenchDrag();
+    if (touchDragData.ghost) touchDragData.ghost.remove();
+    touchDragData = { id: null, slot: null, ghost: null };
+    document.querySelectorAll('.opacity-50').forEach(el => el.classList.remove('opacity-50'));
+}
+
 function handleTouchStart(e) {
-    e.preventDefault();
+    cancelTouchDrag();
+    if (e.touches.length !== 1) return;
     const el = e.target.closest('.pitch-shirt[draggable="true"], .bench-player');
     if (!el || !e.currentTarget.contains(el)) return;
+    const { clientX: x, clientY: y } = e.touches[0];
     const pitchPlayer = el.closest('.pitch-player');
 
     if (pitchPlayer) {
         const slotIndex = parseInt(pitchPlayer.dataset.slot);
         const playerId = state.lineup[slotIndex];
         if (!playerId) return;
-        touchDragData = { id: playerId, slot: slotIndex };
+        e.preventDefault();
+        beginTouchDrag(el, playerId, slotIndex, x, y);
     } else {
-        const benchPlayer = el.closest('.bench-player');
-        if (!benchPlayer) return;
-        const pid = parseInt(benchPlayer.dataset.pid);
-        touchDragData = { id: pid, slot: null };
+        const pid = parseInt(el.dataset.pid);
+        const timer = setTimeout(() => {
+            pendingBenchDrag = null;
+            beginTouchDrag(el, pid, null, x, y);
+        }, BENCH_LONG_PRESS_MS);
+        pendingBenchDrag = { timer, x, y };
     }
+}
 
+function beginTouchDrag(el, playerId, slotIndex, x, y) {
+    touchDragData = { id: playerId, slot: slotIndex, ghost: null };
     const player = state.roster.find(p => p.id === touchDragData.id);
     const ghost = document.createElement('div');
     ghost.id = 'touch-drag-ghost';
@@ -3310,23 +3394,26 @@ function handleTouchStart(e) {
     document.body.appendChild(ghost);
     touchDragData.ghost = ghost;
 
-    const touch = e.touches[0];
-    ghost.style.left = (touch.clientX - 22) + 'px';
-    ghost.style.top = (touch.clientY - 22) + 'px';
+    ghost.style.left = (x - 22) + 'px';
+    ghost.style.top = (y - 22) + 'px';
     el.classList.add('opacity-50');
 }
 
 function handleTouchMove(e) {
-    e.preventDefault();
-    if (!touchDragData.ghost) return;
     const touch = e.touches[0];
+    if (pendingBenchDrag && Math.hypot(touch.clientX - pendingBenchDrag.x, touch.clientY - pendingBenchDrag.y) > TOUCH_SCROLL_TOLERANCE) {
+        clearPendingBenchDrag(); // Está deslizando la lista, no arrastrando
+    }
+    if (!touchDragData.ghost) return;
+    e.preventDefault();
     touchDragData.ghost.style.left = (touch.clientX - 22) + 'px';
     touchDragData.ghost.style.top = (touch.clientY - 22) + 'px';
 }
 
 function handleTouchEnd(e) {
-    e.preventDefault();
+    clearPendingBenchDrag();
     if (!touchDragData.id) return;
+    e.preventDefault();
 
     if (touchDragData.ghost) { touchDragData.ghost.remove(); touchDragData.ghost = null; }
     document.querySelectorAll('.opacity-50').forEach(el => el.classList.remove('opacity-50'));
@@ -3549,6 +3636,8 @@ window.buyPlayer = function (id, curr) {
     const p = PLAYERS_BY_ID.get(id);
     if (!p) return showAlert("No se ha encontrado el jugador seleccionado.");
 
+    if (state.roster.some(r => r.id === id)) return showAlert(`${p.name} ya está en tu plantilla.`);
+
     // Only verify reputation for 'basic' purchases. Premium skips reputation block!
     if (curr === 'basic' && state.stats.rep < p.rep) {
         return showAlert(`Reputación Insuficiente para Fichaje Estándar (Req: ★ ${p.rep}).`);
@@ -3574,8 +3663,11 @@ window.buyPlayer = function (id, curr) {
     saveState(); filterMarket();
 }
 
+const MIN_ROSTER_SIZE = 11;
 window.sellPlayer = function (id, sellValue) {
+    if (state.roster.length <= MIN_ROSTER_SIZE) return showAlert(`No puedes vender: necesitas al menos ${MIN_ROSTER_SIZE} jugadores en plantilla.`);
     showConfirm(`¿Vender al jugador y añadir €${(sellValue / 1000000).toFixed(1)}M al club?`, () => {
+        if (state.roster.length <= MIN_ROSTER_SIZE || !state.roster.some(p => p.id === id)) return;
         state.economy.coins += sellValue;
         state.roster = state.roster.filter(p => p.id !== id);
         for (let i = 0; i < state.lineup.length; i++) { if (state.lineup[i] === id) state.lineup[i] = null; }
@@ -3715,7 +3807,7 @@ function renderFormationPanel(containerId, players, teamColor) {
                 <span class="fm-formation-ovr">${ovr}</span>
             </div>
             <div class="fm-formation-info">
-                <div class="fm-formation-name">${p.name}</div>
+                <div class="fm-formation-name">${escapeHTML(p.name)}</div>
                 <div class="fm-formation-pos">${p.pos}</div>
             </div>
             <span class="fm-formation-rating ${ratingClass}">${(6 + Math.random() * 2.5).toFixed(1)}</span>
@@ -4161,6 +4253,8 @@ window.startMatch = function () {
 
 window.selectMatchSpeed = function (speed) {
     simSpeedMs = SIM_SPEED_MAP[speed] || 350;
+    cancelOutgoingInvite();
+    if (pending1v1Invite) reject1v1Invite();
     document.getElementById('modal-match-speed').classList.add('hidden');
     launchMatch();
 }
@@ -4172,6 +4266,7 @@ function launchMatch() {
 
     let isHome = myMatch.home === state.team.name;
     currentOpponent = state.league.find(t => t.name === (isHome ? myMatch.away : myMatch.home));
+    localMatchActive = true;
 
     document.getElementById('app-layout').classList.add('hidden');
     document.getElementById('match-modal').classList.remove('hidden');
@@ -4957,6 +5052,7 @@ function finishMatch(mG, oG) {
 }
 
 window.endMatchAndReturn = function () {
+    localMatchActive = false;
     if (matchState.interval) clearInterval(matchState.interval);
     if (matchState.pitchInterval) clearInterval(matchState.pitchInterval);
     document.getElementById('match-modal').classList.add('hidden');
@@ -5126,6 +5222,15 @@ window.showLegalModal = function (type) {
             <p><strong>Limitación de Responsabilidad:</strong> El uso de la aplicación se realiza bajo la exclusiva responsabilidad del usuario. No nos hacemos responsables de interrupciones del servicio o pérdida de datos.</p>
             <p><strong>Datos Personales:</strong> Guardamos en Firebase (Google) tu nombre de usuario y los datos de tu partida. Firebase gestiona la contraseña: nosotros no podemos verla. Tu nombre de mánager, tu club y tus resultados pueden verlos otros jugadores.</p>
             <p class="text-slate-500 text-[10px] mt-4">Última actualización: Diciembre 2026</p>`;
+    } else if (type === 'creditos') {
+        title.textContent = 'Créditos';
+        const link = (url, text) => `<a href="${url}" target="_blank" rel="noopener noreferrer" class="text-sky-300 underline">${text}</a>`;
+        const freeSongs = MUSIC_PLAYLIST.filter(t => t.src.startsWith('music/Kevin MacLeod'))
+            .map(t => `<li>"${t.title.replace('Kevin MacLeod - ', '')}"</li>`).join('');
+        body.innerHTML = `
+            <p><strong>Vídeo de la portada:</strong> ${link('https://commons.wikimedia.org/wiki/File:Samsunspor-Boluspor_ma%C3%A7%C4%B1_(23.10.22)_penalt%C4%B1_gol%C3%BC.webm', '"Samsunspor-Boluspor maçı (23.10.22) penaltı golü"')}, de 𐰇𐱅𐰚𐰤 (Wikimedia Commons), con licencia ${link('https://creativecommons.org/licenses/by-sa/4.0/', 'CC BY-SA 4.0')}. Se muestra en menor tamaño, sin sonido y oscurecido.</p>
+            <p><strong>Música de Kevin MacLeod</strong> (${link('https://incompetech.com', 'incompetech.com')}), con licencia ${link('https://creativecommons.org/licenses/by/4.0/', 'Creative Commons: By Attribution 4.0')}:</p>
+            <ul class="list-disc ml-5 space-y-1">${freeSongs}</ul>`;
     }
     document.getElementById('modal-legal').classList.remove('hidden');
 }
@@ -5210,12 +5315,18 @@ const MUSIC_PLAYLIST = [
     { src: 'music/Somos Carlos Kirk.mp3', title: 'Carlos Kirk - Somos' },
     { src: 'music/Willyrex Canta Paradise-Coldplay (mp3cut.net).mp3', title: 'Willyrex - Paradise (Coldplay)' },
     { src: 'music/Capital Cities - Safe And Sound - Hunter Seth.mp3', title: 'Capital Cities - Safe And Sound' },
-    { src: 'music/CHVRCHES - WE SINK - coconutðŸ¤.mp3', title: 'CHVRCHES - We Sink' },
+    { src: 'music/CHVRCHES - WE SINK - coconut🤍.mp3', title: 'CHVRCHES - We Sink' },
     { src: 'music/FIFA 14 - Amplify Dot - Get Down  Soundtrack - Silvo & Shani.mp3', title: 'Amplify Dot - Get Down' },
     { src: 'music/Skrillex & Damian Jr. Gong Marley - Make It Bun Dem [OFFICIAL VIDEO] - Skrillex.mp3', title: 'Skrillex & Damian Marley - Make It Bun Dem' },
     { src: 'music/Worship You - Vampire Weekend.mp3', title: 'Vampire Weekend - Worship You' },
     { src: 'music/Wretch 32 - 24 Hours (Official Audio) - Wretch 32.mp3', title: 'Wretch 32 - 24 Hours' },
-    { src: 'music/Axwell __ Ingrosso, Axwell, Sebastian Ingrosso - More Than You Know - AxwellIngrossoVEVO.mp3', title: 'Axwell - Ingrosso - More Than You Know' }
+    { src: 'music/Axwell __ Ingrosso, Axwell, Sebastian Ingrosso - More Than You Know - AxwellIngrossoVEVO.mp3', title: 'Axwell - Ingrosso - More Than You Know' },
+    { src: 'music/Kevin MacLeod - Funkorama.mp3', title: 'Kevin MacLeod - Funkorama' },
+    { src: 'music/Kevin MacLeod - Enter the Party.mp3', title: 'Kevin MacLeod - Enter the Party' },
+    { src: 'music/Kevin MacLeod - Shiny Tech.mp3', title: 'Kevin MacLeod - Shiny Tech' },
+    { src: 'music/Kevin MacLeod - Highlight Reel.mp3', title: 'Kevin MacLeod - Highlight Reel' },
+    { src: 'music/Kevin MacLeod - Dance Monster.mp3', title: 'Kevin MacLeod - Dance Monster' },
+    { src: 'music/Kevin MacLeod - Long Time Coming.mp3', title: 'Kevin MacLeod - Long Time Coming' }
 ];
 let currentTrackIndex = -1;
 let shuffledQueue = [];
@@ -5701,12 +5812,30 @@ function generateStarterPackCards() {
     return shuffle(cards);
 }
 
+// Entrega el contenido de los sobres. Se llama ANTES de la animación y se guarda junto
+// con el cobro, para que recargar la página a mitad no haga perder nada.
+function grantPackContents(sobres, bonusesPerSobre) {
+    sobres.flat().forEach(({ player }) => {
+        if (state.roster.some(r => r.id === player.id)) return;
+        state.roster.push({
+            ...player,
+            con: 100,
+            morale: 100,
+            injuryMatches: 0,
+            ovr: Number.isFinite(player.fcOvr) ? player.fcOvr : calcPlayerOVR(player)
+        });
+    });
+    bonusesPerSobre.flat().forEach(b => {
+        if (b.type === 'premium') state.economy.premium += b.amount;
+        else state.economy.coins += b.amount;
+    });
+}
+
 /* ---- Pack Reveal State ---- */
 let packRevealState = {
     allSobres: [],       // Array of arrays of card objects
     currentSobre: 0,
     revealedCount: 0,
-    allNewPlayers: [],   // Flat list of all players to add to roster
     allBonuses: [],      // All bonuses across all sobres
     isStarterPack: false,
     onComplete: null     // Callback after all sobres revealed
@@ -5861,27 +5990,6 @@ window.packRevealNext = function () {
 }
 
 window.packRevealClose = function () {
-    // Add all new players to roster
-    packRevealState.allNewPlayers.forEach(p => {
-        // Check if player already in roster
-        if (!state.roster.find(r => r.id === p.id)) {
-            p.con = 100;
-            p.morale = 100;
-            p.ovr = Number.isFinite(p.fcOvr) ? p.fcOvr : calcPlayerOVR(p);
-            state.roster.push(p);
-        }
-    });
-
-    // Apply all bonuses
-    packRevealState.allBonuses.flat().forEach(b => {
-        if (b.type === 'premium') {
-            state.economy.premium += b.amount;
-        } else {
-            state.economy.coins += b.amount;
-        }
-    });
-
-    saveState();
     document.getElementById('modal-pack-reveal').classList.add('hidden');
 
     if (packRevealState.isStarterPack && packRevealState.onComplete) {
@@ -6016,7 +6124,6 @@ function startPackReveal(sobres, bonusesPerSobre, isStarter, onComplete) {
         allSobres: sobres,
         currentSobre: 0,
         revealedCount: 0,
-        allNewPlayers: sobres.flat().map(c => c.player),
         allBonuses: bonusesPerSobre,
         isStarterPack: isStarter,
         onComplete: onComplete || null
@@ -6056,6 +6163,7 @@ window.buyPack = function (packType) {
         bonuses.push(generateSobreBonus());
     }
 
+    grantPackContents(sobres, bonuses);
     saveState();
     startPackReveal(sobres, bonuses, false, null);
 }
@@ -6247,10 +6355,13 @@ window.removeFriend = async function(friendUid, friendUsername) {
     
     try {
         // Removerlo de nuestra lista local
+        const removed = state.friends.filter(f => f.uid === friendUid);
         state.friends = state.friends.filter(f => f.uid !== friendUid);
-        await db.collection('users').doc(auth.currentUser.uid).update({
-            friends: state.friends
-        });
+        if (removed.length > 0) {
+            await db.collection('users').doc(auth.currentUser.uid).update({
+                friends: firebase.firestore.FieldValue.arrayRemove(...removed)
+            });
+        }
         
         // Removernos de su lista
         const targetDoc = await db.collection('users').doc(friendUid).get();
@@ -6278,18 +6389,20 @@ window.acceptFriendRequest = async function (reqUid, reqUsername) {
         state.friendRequests = state.friendRequests || [];
         state.friends = state.friends || [];
         
+        const handled = state.friendRequests.filter(r => r.uid === reqUid);
         state.friendRequests = state.friendRequests.filter(r => r.uid !== reqUid);
-        const myNewFriend = { uid: reqUid, username: reqUsername, addedAt: Date.now() };
-        
+        const changes = {};
+        if (handled.length > 0) changes.friendRequests = firebase.firestore.FieldValue.arrayRemove(...handled);
+
         // Evitar duplicados
         if (!state.friends.some(f => f.uid === reqUid)) {
+            const myNewFriend = { uid: reqUid, username: reqUsername, addedAt: Date.now() };
             state.friends.push(myNewFriend);
+            changes.friends = firebase.firestore.FieldValue.arrayUnion(myNewFriend);
         }
-
-        await db.collection('users').doc(auth.currentUser.uid).update({
-            friendRequests: state.friendRequests,
-            friends: state.friends
-        });
+        if (Object.keys(changes).length > 0) {
+            await db.collection('users').doc(auth.currentUser.uid).update(changes);
+        }
 
         const theirNewFriend = { uid: auth.currentUser.uid, username: state.auth.user, addedAt: Date.now() };
         await db.collection('users').doc(reqUid).update({
@@ -6307,38 +6420,20 @@ window.acceptFriendRequest = async function (reqUid, reqUsername) {
 
 
 window.rejectFriendRequest = async function (reqUid) {
-
     if (!state || !auth.currentUser) return;
-
+    const handled = state.friendRequests.filter(r => r.uid === reqUid);
+    if (handled.length === 0) return;
     state.friendRequests = state.friendRequests.filter(r => r.uid !== reqUid);
-
     try {
-
         await db.collection('users').doc(auth.currentUser.uid).update({
-
-            friendRequests: state.friendRequests
-
-        
+            friendRequests: firebase.firestore.FieldValue.arrayRemove(...handled)
         });
-
         renderFriendsTab();
-
-    
     } catch (err) {
-
         console.error("Error denegando:", err);
-
-    
+        showAlert("No se ha podido rechazar la solicitud.");
     }
-
-
 }
-
-
-
-
-
-
 
 function renderFriendsTab() {
     if (!state) return;
@@ -6349,12 +6444,11 @@ function renderFriendsTab() {
 
     // ----- PETICIONES PENDIENTES -----
     const reqList = document.getElementById('friend-requests-list');
-    const emptyReq = document.getElementById('empty-requests-msg');
     
     if (reqList) {
         reqList.innerHTML = '';
         if (!state.friendRequests || state.friendRequests.length === 0) {
-            reqList.appendChild(emptyReq);
+            reqList.innerHTML = '<div class="text-[10px] text-slate-500 italic text-center mt-4">No tienes solicitudes pendientes.</div>';
         } else {
             state.friendRequests.forEach(req => {
                 const div = document.createElement('div');
@@ -6379,12 +6473,11 @@ function renderFriendsTab() {
 
     // ----- LISTA DE AMIGOS -----
     const friendList = document.getElementById('friends-list');
-    const emptyFriends = document.getElementById('empty-friends-msg');
     
     if (friendList) {
         friendList.innerHTML = '';
         if (!state.friends || state.friends.length === 0) {
-            friendList.appendChild(emptyFriends);
+            friendList.innerHTML = '<div class="text-[11px] text-slate-500 italic text-center mt-10">Añade amigos buscando su nombre de mánager.</div>';
         } else {
             state.friends.forEach(f => {
                 const div = document.createElement('div');
@@ -6411,76 +6504,63 @@ function renderFriendsTab() {
     }
 }
 
+let pending1v1Invite = null; // Reto recibido que aún no hemos respondido
+
 window.inviteFriend1v1 = function (targetUid) {
-            if (!pvpSocket || !pvpSocket.connected) return showAlert("No estás conectado al servidor multiplayer.");
-            pvpSocket.emit('invite_friend', { targetUid: targetUid, senderName: state.auth.user, senderOvr: state.squadOvr || 50 });
-            showAlert("Invitación enviada. Esperando respuesta del jugador...");
+    if (!pvpSocket || !pvpSocket.connected) return showAlert("No estás conectado al servidor multiplayer.");
+    if (localMatchActive) return showAlert("Termina tu partido antes de retar a un amigo.");
+    const problem = getLineupProblem();
+    if (problem) return showAlert(problem);
+    outgoingInvite = true;
+    pvpSocket.emit('invite_friend', { targetUid, senderName: state.auth.user, team: getPvpTeamPayload() });
+    showAlert("Invitación enviada. Esperando respuesta del jugador...");
+}
+
+// Al empezar otro partido, el reto enviado deja de valer
+function cancelOutgoingInvite() {
+    if (outgoingInvite && pvpSocket) pvpSocket.emit('cancel_invite');
+    outgoingInvite = false;
+}
+
+function bindInviteEvents(sock) {
+    const modal = document.getElementById('modal-1v1-invite');
+
+    sock.on('receive_invite', (data) => {
+        if (localMatchActive || pvpRoomId || pvpSearchMode || pending1v1Invite || !state || !state.team) {
+            return sock.emit('respond_invite', { accepted: false, busy: true, targetSocketId: data.fromSocketId });
         }
+        pending1v1Invite = data;
+        document.getElementById('invite-sender-name').textContent = data.senderName;
+        modal.classList.remove('hidden');
+    });
 
-        window.setupPrivateMatchSocketEvents = function (sock) {
-            if (sock._privateEventsHooked) return;
-            sock._privateEventsHooked = true;
+    sock.on('invite_cancelled', () => {
+        pending1v1Invite = null;
+        modal.classList.add('hidden');
+    });
 
-            sock.on('receive_invite', (data) => {
-                pending1v1Invite = data;
-                const modal = document.getElementById('modal-1v1-invite');
-                if (modal) {
-                    document.getElementById('invite-sender-name').textContent = data.senderName;
-                    modal.classList.remove('hidden');
-                }
-            });
+    sock.on('invite_response', (data) => {
+        if (data.accepted) return;
+        outgoingInvite = false;
+        showAlert(data.message || "Invitación rechazada o fallida.");
+    });
+}
 
-            sock.on('invite_response', (data) => {
-                if (!data.accepted) {
-                    showAlert(data.message || "Invitación rechazada o fallida.");
-                }
-            });
+window.accept1v1Invite = function () {
+    if (!pending1v1Invite || !pvpSocket) return;
+    const problem = getLineupProblem();
+    if (problem) return showAlert(problem);
+    document.getElementById('modal-1v1-invite').classList.add('hidden');
+    pvpSocket.emit('respond_invite', { accepted: true, targetSocketId: pending1v1Invite.fromSocketId, team: getPvpTeamPayload() });
+    pending1v1Invite = null;
+}
 
-            sock.on('private_match_start', (data) => {
-                closeSubpage();
-                const mm = document.getElementById('match-modal');
-                if (mm) {
-                    mm.classList.remove('hidden');
-                    mm.style.display = 'flex';
-                }
-                simIsRanked = false;
-                simIsMultiplayer = true;
-                simMultiplayerRoom = data.room;
-                simMatchInProgress = true;
-                simLatestNarrativeTime = 0;
-
-                const homeLabel = data.isPlayer1 ? state.team.name : data.opponentName;
-                const awayLabel = data.isPlayer1 ? data.opponentName : state.team.name;
-                document.getElementById('sim-home-name').textContent = homeLabel;
-                document.getElementById('sim-away-name').textContent = awayLabel;
-                document.getElementById('sim-home-score').textContent = "0";
-                document.getElementById('sim-away-score').textContent = "0";
-                document.getElementById('match-narrative').innerHTML = "";
-
-                setTimeout(() => {
-                    if (typeof sendMultiplayerLineup === 'function') sendMultiplayerLineup();
-                }, 500);
-            });
-        }
-
-        // Hook inicial por si ya está conectado
-        if (pvpSocket && pvpSocket.connected) {
-            setupPrivateMatchSocketEvents(pvpSocket);
-        }
-
-        window.accept1v1Invite = function () {
-            if (!pending1v1Invite || !pvpSocket) return;
-            document.getElementById('modal-1v1-invite').classList.add('hidden');
-            pvpSocket.emit('respond_invite', { accepted: true, targetSocketId: pending1v1Invite.fromSocketId, senderName: state.auth.user });
-            pending1v1Invite = null;
-        }
-
-        window.reject1v1Invite = function () {
-            if (!pending1v1Invite || !pvpSocket) return;
-            document.getElementById('modal-1v1-invite').classList.add('hidden');
-            pvpSocket.emit('respond_invite', { accepted: false, targetSocketId: pending1v1Invite.fromSocketId });
-            pending1v1Invite = null;
-        }
+window.reject1v1Invite = function () {
+    if (!pending1v1Invite || !pvpSocket) return;
+    document.getElementById('modal-1v1-invite').classList.add('hidden');
+    pvpSocket.emit('respond_invite', { accepted: false, targetSocketId: pending1v1Invite.fromSocketId });
+    pending1v1Invite = null;
+}
 
 /* =========================================================================
    SISTEMA DE TORNEOS DE FIREBASE
