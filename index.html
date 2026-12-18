@@ -4,16 +4,29 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#0a1730">
     <title>Inafuma & Beben - FM Web Edition</title>
     <link rel="icon" type="image/png" href="images/balon2.png">
     <link
-        href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Orbitron:wght@700;900&display=swap"
+        href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600;700;800&display=swap"
         rel="stylesheet">
     <script src="https://cdn.tailwindcss.com"></script>
-    <link rel="stylesheet" href="styles.css?v=20261218-6">
+    <script>
+        // Ajustes del diseño: letra pequeña más grande y grises con más contraste
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontSize: { xs: ['13px', '18px'] },
+                    letterSpacing: { widest: '0.01em' },
+                    colors: { slate: { 400: '#a9bddd', 500: '#a9bddd' }, green: { 600: '#15803d' } }
+                }
+            }
+        };
+    </script>
+    <link rel="stylesheet" href="styles.css?v=20261218-8">
 </head>
 
-<body class="bg-[#0b1628] text-sky-50 flex flex-col h-screen overflow-hidden">
+<body class="bg-[var(--ui-bg)] text-sky-50 flex flex-col h-screen overflow-hidden">
 
     <div id="custom-alert"
         class="fixed inset-0 bg-black/90 z-[9999] hidden flex items-center justify-center backdrop-blur-sm">
@@ -51,7 +64,7 @@
             <p class="text-slate-400 mb-6 text-xs uppercase tracking-widest">Lista de jugadores lesionados y su tiempo
                 de recuperación</p>
             <div id="injuries-list"
-                class="max-h-[50vh] overflow-y-auto space-y-3 mb-6 bg-[#111119] p-4 rounded border border-[#313145] text-left">
+                class="max-h-[50vh] overflow-y-auto space-y-3 mb-6 bg-[var(--ui-bg)] p-4 rounded border border-[var(--ui-line)] text-left">
                 <!-- Injected via JS -->
             </div>
             <button class="w-full btn-action py-3 rounded font-bold tracking-widest text-sm bg-slate-700"
@@ -122,7 +135,7 @@
     <!-- Now Playing mini-window -->
     <div id="now-playing-bar" class="now-playing-bar hidden">
         <div class="now-playing-inner">
-            <div class="now-playing-icon">🎵</div>
+            <button type="button" class="now-playing-icon" onclick="toggleMusicBar()" aria-label="Mostrar u ocultar la música">🎵</button>
             <div class="now-playing-text">
                 <span class="now-playing-label">Reproduciendo</span>
                 <span id="now-playing-title" class="now-playing-title">—</span>
@@ -222,7 +235,7 @@
         </div>
     </main>
 
-    <main id="view-setup" class="view-section bg-[#0b1628] hidden items-center justify-center"
+    <main id="view-setup" class="view-section bg-[var(--ui-bg)] hidden items-center justify-center"
         style="position:relative;">
         <!-- Gear icon for settings on setup -->
         <button onclick="showSubpage('settings')" class="settings-gear-float" title="Ajustes"
@@ -240,22 +253,22 @@
             </h2>
             <form id="setup-form" class="space-y-5">
                 <div>
-                    <label class="text-[10px] text-slate-400 uppercase tracking-widest ml-1 font-bold">Nombre de la
+                    <label class="text-[12px] text-slate-400 uppercase tracking-widest ml-1 font-bold">Nombre de la
                         Entidad</label>
                     <input type="text" id="set-team" class="input-fm mt-1" placeholder="Ej: Real Beben FC" required>
                 </div>
                 <div>
-                    <label class="text-[10px] text-slate-400 uppercase tracking-widest ml-1 font-bold">Nombre en el
+                    <label class="text-[12px] text-slate-400 uppercase tracking-widest ml-1 font-bold">Nombre en el
                         Banquillo</label>
                     <input type="text" id="set-manager" class="input-fm mt-1" placeholder="Tu Nombre Real o Apodo"
                         required>
                 </div>
 
-                <div class="pt-4 border-t border-[#313145]">
+                <div class="pt-4 border-t border-[var(--ui-line)]">
                     <label
-                        class="text-[10px] text-slate-400 uppercase tracking-widest mb-4 block text-center font-bold">Creador
+                        class="text-[12px] text-slate-400 uppercase tracking-widest mb-4 block text-center font-bold">Creador
                         de Escudos</label>
-                    <div class="flex flex-col items-center gap-4 bg-[#111119] p-5 rounded-xl border border-[#313145]">
+                    <div class="flex flex-col items-center gap-4 bg-[var(--ui-bg)] p-5 rounded-xl border border-[var(--ui-line)]">
                         <div id="preview-badge" class="w-24 h-28 club-badge shape-shield text-sm shadow-lg"
                             style="background: linear-gradient(135deg, #e11d48 50%, #1e293b 50%);">CLUB</div>
                         <div class="w-full space-y-3">
@@ -295,7 +308,7 @@
     </main>
 
     <!-- ============== SELECCIÓN DE MODO DE JUEGO ============== -->
-    <main id="view-mode-select" class="view-section bg-[#0b1628] hidden items-center justify-center">
+    <main id="view-mode-select" class="view-section bg-[var(--ui-bg)] hidden items-center justify-center">
         <div
             class="glass-panel p-5 md:p-10 rounded-2xl max-w-2xl w-full border-t-4 border-yellow-400 shadow-[0_0_50px_rgba(250,204,21,0.15)] relative">
             <button onclick="closeModeSelect()"
@@ -305,7 +318,7 @@
 
             <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
                 <!-- MODO LOCAL -->
-                <div class="bg-[#111119] border-2 border-[#313145] hover:border-blue-500 p-8 rounded-xl cursor-pointer transition-all duration-300 group hover:shadow-[0_0_30px_rgba(59,130,246,0.2)] flex flex-col items-center text-center"
+                <div class="bg-[var(--ui-bg)] border-2 border-[var(--ui-line)] hover:border-blue-500 p-8 rounded-xl cursor-pointer transition-all duration-300 group hover:shadow-[0_0_30px_rgba(59,130,246,0.2)] flex flex-col items-center text-center"
                     onclick="selectGameMode('local')">
                     <div class="text-5xl mb-4 group-hover:scale-110 transition-transform duration-300">🏆</div>
                     <h3 class="text-xl font-gaming text-blue-400 uppercase tracking-widest mb-3">Modo Local</h3>
@@ -313,13 +326,13 @@
                         Tussi durante 38 jornadas, entrena a tu equipo y lucha.</p>
                     <div class="mt-auto pt-4">
                         <span
-                            class="bg-blue-600/20 text-blue-400 px-4 py-2 rounded-full text-[10px] font-bold uppercase tracking-widest whitespace-nowrap">1
+                            class="bg-blue-600/20 text-blue-400 px-4 py-2 rounded-full text-[12px] font-bold uppercase tracking-widest whitespace-nowrap">1
                             Jugador</span>
                     </div>
                 </div>
 
                 <!-- MODO MULTIJUGADOR NORMAL -->
-                <div class="bg-[#111119] border-2 border-[#313145] hover:border-green-500 p-8 rounded-xl cursor-pointer transition-all duration-300 group hover:shadow-[0_0_30px_rgba(34,197,94,0.2)] flex flex-col items-center text-center"
+                <div class="bg-[var(--ui-bg)] border-2 border-[var(--ui-line)] hover:border-green-500 p-8 rounded-xl cursor-pointer transition-all duration-300 group hover:shadow-[0_0_30px_rgba(34,197,94,0.2)] flex flex-col items-center text-center"
                     onclick="selectGameMode('multiplayer-normal')">
                     <div class="text-5xl mb-4 group-hover:scale-110 transition-transform duration-300">⚔️</div>
                     <h3 class="text-xl font-gaming text-green-400 uppercase tracking-widest mb-3">Partido Normal</h3>
@@ -327,13 +340,13 @@
                         amistoso sin presión, donde ganar o perder no afecta a tu rango.</p>
                     <div class="mt-auto pt-4">
                         <span
-                            class="bg-green-600/20 text-green-400 px-4 py-2 rounded-full text-[10px] font-bold uppercase tracking-widest whitespace-nowrap">Amistoso
+                            class="bg-green-600/20 text-green-400 px-4 py-2 rounded-full text-[12px] font-bold uppercase tracking-widest whitespace-nowrap">Amistoso
                             Online</span>
                     </div>
                 </div>
 
                 <!-- MODO MULTIJUGADOR CLASIFICATORIO -->
-                <div class="bg-[#111119] border-2 border-[#313145] hover:border-yellow-500 p-8 rounded-xl cursor-pointer transition-all duration-300 group hover:shadow-[0_0_30px_rgba(234,179,8,0.2)] flex flex-col items-center text-center relative overflow-hidden"
+                <div class="bg-[var(--ui-bg)] border-2 border-[var(--ui-line)] hover:border-yellow-500 p-8 rounded-xl cursor-pointer transition-all duration-300 group hover:shadow-[0_0_30px_rgba(234,179,8,0.2)] flex flex-col items-center text-center relative overflow-hidden"
                     onclick="selectGameMode('multiplayer-ranked')">
                     <div class="absolute inset-0 bg-yellow-500/5 blur-xl rounded-xl"></div>
                     <div class="text-5xl mb-4 group-hover:scale-110 transition-transform duration-300 relative z-10"
@@ -344,7 +357,7 @@
                         puntos, sube de rango y demuestra que eres un Maestro global.</p>
                     <div class="mt-auto pt-4 relative z-10">
                         <span
-                            class="bg-yellow-600/20 text-yellow-500 px-4 py-2 rounded-full text-[10px] font-bold uppercase tracking-widest shadow-[0_0_10px_rgba(234,179,8,0.3)] whitespace-nowrap">Ranked
+                            class="bg-yellow-600/20 text-yellow-500 px-4 py-2 rounded-full text-[12px] font-bold uppercase tracking-widest shadow-[0_0_10px_rgba(234,179,8,0.3)] whitespace-nowrap">Ranked
                             Online</span>
                     </div>
                 </div>
@@ -373,7 +386,7 @@
     </div>
 
     <!-- ============== MODAL PARTIDO PVP ============== -->
-    <div id="pvp-match-modal" class="view-section bg-[#0a0a0f] hidden flex-col z-[100]">
+    <div id="pvp-match-modal" class="view-section bg-[var(--ui-bg)] hidden flex-col z-[100]">
 
         <!-- HEADER: Scoreboard (Broadcast Style) -->
         <header class="broadcast-scoreboard m-2 md:m-4 shrink-0 relative p-2 md:p-4 flex flex-col gap-1 md:gap-2">
@@ -396,11 +409,11 @@
                     <div
                         class="bg-black/50 border border-slate-700 px-2 md:px-4 py-0.5 md:py-1 rounded-full mb-1 md:mb-2">
                         <span id="pvp-match-time"
-                            class="font-mono text-[10px] md:text-sm text-yellow-400 font-bold tracking-widest">0'</span>
+                            class="font-mono text-[12px] md:text-sm text-yellow-400 font-bold tracking-widest">0'</span>
                     </div>
                     <div class="flex items-center gap-2 md:gap-4 text-2xl md:text-4xl font-gaming font-bold">
                         <span id="pvp-home-score" class="broadcast-score-value">0</span>
-                        <span class="text-slate-600">-</span>
+                        <span class="text-slate-500">-</span>
                         <span id="pvp-away-score" class="broadcast-score-value">0</span>
                     </div>
                 </div>
@@ -430,7 +443,7 @@
             <!-- CENTER TOP: Match Stats -->
             <div class="fm-panel-card fm-stats-panel">
                 <div class="fm-panel-header">
-                    <span>Match Stats</span>
+                    <span>Estadísticas</span>
                     <span class="fm-panel-dots">&#9679;&#9679;&#9679;</span>
                 </div>
                 <div class="fm-stats-content">
@@ -449,7 +462,7 @@
                         </div>
                         <span id="pvp-fm-stat-shots-away" class="fm-stat-val">0</span>
                     </div>
-                    <div class="fm-stat-label-center">Shots</div>
+                    <div class="fm-stat-label-center">Tiros</div>
                     <div class="fm-stat-row">
                         <span id="pvp-fm-stat-sot-home" class="fm-stat-val">0</span>
                         <div class="fm-stat-bar-wrap">
@@ -460,7 +473,7 @@
                         </div>
                         <span id="pvp-fm-stat-sot-away" class="fm-stat-val">0</span>
                     </div>
-                    <div class="fm-stat-label-center">Shots On Target</div>
+                    <div class="fm-stat-label-center">Tiros a puerta</div>
                     <div class="fm-stat-row">
                         <span id="pvp-fm-stat-xg-home" class="fm-stat-val">0.00</span>
                         <div class="fm-stat-bar-wrap">
@@ -482,7 +495,7 @@
                         </div>
                         <span id="pvp-fm-stat-corners-away" class="fm-stat-val">0</span>
                     </div>
-                    <div class="fm-stat-label-center">Corners</div>
+                    <div class="fm-stat-label-center">Córners</div>
                     <div class="fm-stat-row">
                         <span id="pvp-fm-stat-poss-home" class="fm-stat-val">50%</span>
                         <div class="fm-stat-bar-wrap">
@@ -493,14 +506,14 @@
                         </div>
                         <span id="pvp-fm-stat-poss-away" class="fm-stat-val">50%</span>
                     </div>
-                    <div class="fm-stat-label-center">Possession</div>
+                    <div class="fm-stat-label-center">Posesión</div>
                 </div>
             </div>
 
             <!-- RIGHT Top: Match Events -->
             <div class="fm-panel-card fm-events-panel">
                 <div class="fm-panel-header">
-                    <span>Match Events</span>
+                    <span>Jugadas</span>
                     <span class="fm-panel-dots">&#9679;&#9679;</span>
                 </div>
                 <div class="fm-events-tabs">
@@ -522,7 +535,7 @@
             <!-- BOTTOM LEFT: Dugout -->
             <div class="fm-panel-card fm-dugout-panel">
                 <div class="fm-panel-header">
-                    <span>Dugout</span>
+                    <span>Banquillo</span>
                 </div>
                 <div id="pvp-fm-dugout-content" class="fm-dugout-content">
                     <div id="pvp-halftime-actions" class="hidden">
@@ -553,7 +566,7 @@
                         </div>
                     </div>
                     <div id="pvp-fm-dugout-narrative" class="fm-dugout-narrative">
-                        <div class="text-blue-400 text-[10px]">Esperando inicio del partido...</div>
+                        <div class="text-blue-400 text-[12px]">Esperando inicio del partido...</div>
                     </div>
                 </div>
             </div>
@@ -629,48 +642,56 @@
         </div>
     </div>
 
-    <div id="app-layout" class="hidden flex h-screen w-full bg-[#0b1628]"
+    <!-- Barra inferior: solo se ve en el móvil y dentro del juego -->
+    <nav id="bottom-nav" class="bottom-nav" aria-label="Secciones principales">
+        <button type="button" data-bottom-tab="dash" onclick="switchTab('dash')"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-8 9 8M5 10v10h14V10M10 20v-6h4v6"/></svg>Inicio</button>
+        <button type="button" data-bottom-tab="tactics" onclick="switchTab('tactics')"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18v16H3zM12 4v16M12 9a3 3 0 1 1 0 6 3 3 0 0 1 0-6z"/></svg>Equipo</button>
+        <button type="button" class="bottom-play" onclick="document.getElementById('top-continue-btn').click()"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5l11 7-11 7z"/></svg>Jugar</button>
+        <button type="button" data-bottom-tab="market" onclick="switchTab('market')"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h15l-4-4M20 16H5l4 4"/></svg>Mercado</button>
+        <button type="button" data-bottom-tab="more" onclick="toggleSidebar()"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z"/></svg>Más</button>
+    </nav>
+
+    <div id="app-layout" class="hidden flex h-screen w-full bg-[var(--ui-bg)]"
         style="background-image: radial-gradient(rgba(56,189,248,0.03) 1px, transparent 1px); background-size: 20px 20px;">
 
         <aside id="main-sidebar"
-            class="w-64 glass-panel border-r border-[#1e3a5f] flex flex-col z-20 shadow-2xl relative rounded-none">
-            <div class="p-3 border-b border-[#1e3a5f] text-center bg-[#0f1f3a]">
+            class="w-64 glass-panel border-r border-[var(--ui-line)] flex flex-col z-20 shadow-2xl relative rounded-none">
+            <div class="p-3 border-b border-[var(--ui-line)] text-center bg-[var(--ui-side)]">
                 <img src="images/logo1.png" alt="Inafuma & Beben" class="sidebar-logo" style="cursor:pointer"
                     onclick="switchTab('dash')" title="Ir al Inicio">
             </div>
 
-            <div class="px-4 py-3 border-b border-[#1e3a5f] bg-[#0b1628] flex items-center gap-3">
+            <div class="px-4 py-3 border-b border-[var(--ui-line)] bg-[var(--ui-bg)] flex items-center gap-3">
                 <div id="sidebar-shield" class="w-8 h-10 shrink-0"></div>
                 <div class="flex-1 min-w-0">
                     <div id="sidebar-teamname" class="text-xs font-bold text-white uppercase tracking-wide truncate">
                         Club</div>
-                    <div id="sidebar-manager" class="text-[9px] text-sky-300 uppercase tracking-widest truncate">Manager
+                    <div id="sidebar-manager" class="text-[12px] text-sky-300 uppercase tracking-widest truncate">Manager
                     </div>
-                    <div class="text-[9px] text-yellow-400 font-mono font-bold mt-0.5">Jornada <span
+                    <div class="text-[12px] text-yellow-400 font-mono font-bold mt-0.5">Jornada <span
                             id="ui-jornada">1</span>/38</div>
                 </div>
             </div>
 
             <nav class="flex-1 py-6 px-4 space-y-1 overflow-y-auto">
-                <button id="nav-dash" class="nav-btn active" onclick="switchTab('dash')">Inicio</button>
-                <button id="nav-squad" class="nav-btn" onclick="switchTab('squad')">Plantilla</button>
-                <button id="nav-tactics" class="nav-btn" onclick="switchTab('tactics')">Tacticas</button>
-                <button id="nav-train" class="nav-btn" onclick="switchTab('train')">Entrenamientos</button>
-                <button id="nav-talk" class="nav-btn" onclick="switchTab('talk')">Vestuario</button>
-                <div class="my-2 border-t border-[#313145] mx-2"></div>
-                <button id="nav-comp" class="nav-btn text-yellow-500 font-bold"
-                    style="text-shadow: 0 0 10px rgba(234,179,8,0.5);" onclick="switchTab('comp')">Competición</button>
-                <button id="nav-league" class="nav-btn" onclick="switchTab('league')">LaLiga Tussi</button>
-                <button id="nav-season" class="nav-btn" onclick="switchTab('season')">Temporada</button>
-                <button id="nav-market" class="nav-btn" onclick="switchTab('market')">Mercado</button>
-                <button id="nav-sobres" class="nav-btn" onclick="switchTab('sobres')">Sobres</button>
-                <button id="nav-bet" class="nav-btn" onclick="switchTab('bet')">Apuestas</button>
-                <button id="nav-tournaments" class="nav-btn text-purple-400 font-bold"
-                    onclick="switchTab('tournaments')">Torneos</button>
+                <button id="nav-dash" class="nav-btn active" onclick="switchTab('dash')"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-8 9 8M5 10v10h14V10M10 20v-6h4v6"/></svg>Inicio</button>
+                <button id="nav-squad" class="nav-btn" onclick="switchTab('squad')"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3L3 6l2 5 2-1v11h10V10l2 1 2-5-5-3c-1 2-2 3-4 3S9 5 8 3z"/></svg>Plantilla</button>
+                <button id="nav-tactics" class="nav-btn" onclick="switchTab('tactics')"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18v16H3zM12 4v16M12 9a3 3 0 1 1 0 6 3 3 0 0 1 0-6z"/></svg>Tácticas</button>
+                <button id="nav-train" class="nav-btn" onclick="switchTab('train')"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9v6M6 6v12M18 6v12M21 9v6M6 12h12"/></svg>Entrenamientos</button>
+                <button id="nav-talk" class="nav-btn" onclick="switchTab('talk')"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v12H9l-5 5z"/></svg>Vestuario</button>
+                <div class="my-2 border-t border-[var(--ui-line)] mx-2"></div>
+                <button id="nav-comp" class="nav-btn" onclick="switchTab('comp')"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.600 5.600 6 .7-4.500 4.100 1.200 6L12 16.400 6.700 19.400l1.200-6L3.400 9.300l6-.7z"/></svg>Competición</button>
+                <button id="nav-league" class="nav-btn" onclick="switchTab('league')"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20v-8M10 20V4M16 20v-11M22 20H2"/></svg>LaLiga Tussi</button>
+                <button id="nav-season" class="nav-btn" onclick="switchTab('season')"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v16H4zM4 10h16M8 2v5M16 2v5"/></svg>Temporada</button>
+                <button id="nav-market" class="nav-btn" onclick="switchTab('market')"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h15l-4-4M20 16H5l4 4"/></svg>Mercado</button>
+                <button id="nav-sobres" class="nav-btn" onclick="switchTab('sobres')"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18H6zM6 7h12M9 14h6"/></svg>Sobres</button>
+                <button id="nav-bet" class="nav-btn" onclick="switchTab('bet')"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v16H4zM8.500 8.500h.01M15.500 15.500h.01M12 12h.01"/></svg>Apuestas</button>
+                <button id="nav-tournaments" class="nav-btn"
+                    onclick="switchTab('tournaments')"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h10v5a5 5 0 0 1-10 0zM7 6H3c0 3 2 5 4 5M17 6h4c0 3-2 5-4 5M12 14v5M8 20h8"/></svg>Torneos</button>
             </nav>
 
             <div
-                class="p-5 border-t border-[#1e3a5f] bg-[#0b1628] text-[10px] space-y-3 uppercase font-bold tracking-widest shadow-inner">
+                class="p-5 border-t border-[var(--ui-line)] bg-[var(--ui-bg)] text-[12px] space-y-3 uppercase font-bold tracking-widest shadow-inner">
                 <div class="flex justify-between items-center text-sky-200">
                     <span>Dinero Club:</span>
                     <span id="ui-coins" class="font-mono text-green-400 text-xs">€0M</span>
@@ -679,11 +700,11 @@
                     <span>Reputación:</span>
                     <span id="ui-rep" class="font-mono text-sky-400 text-xs">REP: 0</span>
                 </div>
-                <div class="flex justify-between items-center text-sky-200 pt-2 border-t border-[#1e3a5f]">
+                <div class="flex justify-between items-center text-sky-200 pt-2 border-t border-[var(--ui-line)]">
                     <span class="flex items-center gap-1">Monedas: <span id="ui-prem"
                             class="font-mono text-yellow-400 text-xs">0</span></span>
                     <button onclick="buyIAP()"
-                        class="bg-yellow-400 hover:bg-yellow-300 text-slate-900 px-2 py-0.5 rounded transition font-black cursor-pointer">+</button></button>
+                        class="bg-yellow-400 hover:bg-yellow-300 text-slate-900 px-2 py-0.5 rounded transition font-black cursor-pointer" aria-label="Conseguir monedas">+</button>
                 </div>
             </div>
         </aside>
@@ -691,15 +712,15 @@
         <div class="flex-1 flex flex-col relative z-10 overflow-hidden">
 
             <header id="top-header"
-                class="h-16 glass-panel border-b border-[#1e3a5f] flex items-center justify-between px-8 shadow-md relative z-50 rounded-none">
+                class="h-16 glass-panel border-b border-[var(--ui-line)] flex items-center justify-between px-8 shadow-md relative z-50 rounded-none">
                 <div class="flex items-center gap-4">
-                    <button id="hamburger-btn" class="hamburger-btn" onclick="toggleSidebar()">☰</button>
+                    <button id="hamburger-btn" class="hamburger-btn" onclick="toggleSidebar()" aria-label="Abrir menú">☰</button>
                     <h1 id="page-title" class="text-lg font-bold text-white uppercase tracking-widest">Inicio</h1>
                 </div>
 
                 <div class="flex items-center gap-6 h-full">
                     <div class="text-right flex flex-col justify-center">
-                        <div class="text-[10px] text-slate-400 font-bold uppercase tracking-widest">Próximo Partido
+                        <div class="text-[12px] text-slate-400 font-bold uppercase tracking-widest">Próximo Partido
                         </div>
                         <div class="text-xs text-white font-bold" id="ui-next-opp">...</div>
                     </div>
@@ -709,13 +730,13 @@
                         JUGAR
                     </button>
 
-                    <div class="relative group cursor-pointer border-l border-[#313145] pl-6 h-full flex items-center"
+                    <div class="relative group cursor-pointer border-l border-[var(--ui-line)] pl-6 h-full flex items-center"
                         onclick="toggleProfileMenu()">
                         <div class="flex items-center gap-3">
                             <div class="text-right">
                                 <div id="top-manager" class="text-xs font-bold text-white uppercase tracking-wide">
                                     Manager</div>
-                                <div id="top-teamname" class="text-[9px] text-slate-400 uppercase tracking-widest">Club
+                                <div id="top-teamname" class="text-[12px] text-slate-400 uppercase tracking-widest">Club
                                 </div>
                             </div>
                             <div id="top-shield" class="w-8 h-10"></div>
@@ -731,7 +752,7 @@
                 </div>
             </header>
 
-            <div class="flex-1 overflow-y-auto p-6 relative z-0">
+            <div id="app-content" class="flex-1 overflow-y-auto p-6 relative z-0">
 
                 <div id="tab-dash" class="fm-tab active">
                     <div class="max-w-6xl mx-auto space-y-6">
@@ -748,27 +769,27 @@
                         <div id="dash-stats-grid" class="grid grid-cols-2 md:grid-cols-5 gap-4">
                             <div
                                 class="glass-panel p-4 border-l-4 border-blue-500 text-center flex flex-col justify-center">
-                                <h3 class="text-slate-400 font-bold uppercase text-[9px] mb-1 tracking-widest">OVR
+                                <h3 class="text-slate-400 font-bold uppercase text-[12px] mb-1 tracking-widest">OVR
                                     Plantilla</h3>
                                 <div class="text-3xl font-bold font-mono text-white" id="dash-ovr-big">0</div>
                             </div>
                             <div class="glass-panel p-4 text-center">
-                                <h3 class="text-slate-400 font-bold uppercase text-[9px] mb-1 tracking-widest">Partidos
+                                <h3 class="text-slate-400 font-bold uppercase text-[12px] mb-1 tracking-widest">Partidos
                                 </h3>
                                 <div class="text-3xl font-bold font-mono text-blue-400" id="dash-matches">0</div>
                             </div>
                             <div class="glass-panel p-4 text-center">
-                                <h3 class="text-slate-400 font-bold uppercase text-[9px] mb-1 tracking-widest">Victorias
+                                <h3 class="text-slate-400 font-bold uppercase text-[12px] mb-1 tracking-widest">Victorias
                                 </h3>
                                 <div class="text-3xl font-bold font-mono text-green-400" id="dash-wins">0</div>
                             </div>
                             <div class="glass-panel p-4 text-center">
-                                <h3 class="text-slate-400 font-bold uppercase text-[9px] mb-1 tracking-widest">Empates
+                                <h3 class="text-slate-400 font-bold uppercase text-[12px] mb-1 tracking-widest">Empates
                                 </h3>
                                 <div class="text-3xl font-bold font-mono text-yellow-400" id="dash-draws">0</div>
                             </div>
                             <div class="glass-panel p-4 text-center">
-                                <h3 class="text-slate-400 font-bold uppercase text-[9px] mb-1 tracking-widest">Derrotas
+                                <h3 class="text-slate-400 font-bold uppercase text-[12px] mb-1 tracking-widest">Derrotas
                                 </h3>
                                 <div class="text-3xl font-bold font-mono text-red-400" id="dash-losses">0</div>
                             </div>
@@ -778,22 +799,22 @@
                             class="grid grid-cols-1 md:grid-cols-3 gap-4 md:gap-6 h-auto md:h-[45vh]">
                             <div class="col-span-2 glass-panel flex flex-col overflow-hidden">
                                 <div
-                                    class="bg-[#272738] p-3 border-b border-[#313145] font-bold text-xs uppercase tracking-widest flex justify-between">
+                                    class="bg-[var(--ui-card)] p-3 border-b border-[var(--ui-line)] font-bold text-xs uppercase tracking-widest flex justify-between">
                                     <span>Buzón de Entrada</span>
                                     <span class="text-slate-400 font-mono" id="date-display"></span>
                                 </div>
-                                <div class="flex-1 overflow-y-auto p-4 space-y-2 bg-[#111119]" id="inbox-list"></div>
+                                <div class="flex-1 overflow-y-auto p-4 space-y-2 bg-[var(--ui-bg)]" id="inbox-list"></div>
                             </div>
                             <div class="glass-panel flex flex-col overflow-hidden">
                                 <div
-                                    class="bg-[#272738] p-3 border-b border-[#313145] font-bold text-xs uppercase tracking-widest text-center">
+                                    class="bg-[var(--ui-card)] p-3 border-b border-[var(--ui-line)] font-bold text-xs uppercase tracking-widest text-center">
                                     Enfrentamiento</div>
-                                <div class="flex-1 flex flex-col items-center justify-center p-4 bg-[#111119]">
+                                <div class="flex-1 flex flex-col items-center justify-center p-4 bg-[var(--ui-bg)]">
                                     <div id="dash-next-home-shield" class="w-12 h-16 mb-2"></div>
                                     <div class="font-bold text-sm text-center mb-2 truncate w-full px-2"
                                         id="dash-next-home">Local</div>
                                     <div
-                                        class="bg-slate-800 text-slate-400 text-[10px] px-3 py-1 rounded font-bold mb-2">
+                                        class="bg-slate-800 text-slate-400 text-[12px] px-3 py-1 rounded font-bold mb-2">
                                         VS</div>
                                     <div class="font-bold text-sm text-center mb-2 truncate w-full px-2"
                                         id="dash-next-away">Visitante</div>
@@ -817,17 +838,17 @@
                                         en Leyenda</p>
                                 </div>
                                 <button onclick="showRanksInfo()"
-                                    class="bg-[#111119] border border-[#313145] hover:border-yellow-500 text-slate-400 hover:text-yellow-400 p-2 rounded-lg transition-colors flex items-center gap-2"
+                                    class="bg-[var(--ui-bg)] border border-[var(--ui-line)] hover:border-yellow-500 text-slate-400 hover:text-yellow-400 p-2 rounded-lg transition-colors flex items-center gap-2"
                                     title="Información de Rangos">
                                     <span>ℹ️ Rangos</span>
                                 </button>
                             </div>
 
                             <div
-                                class="flex flex-col items-center justify-center p-6 bg-[#111119] rounded-xl border border-[#313145] relative overflow-hidden">
+                                class="flex flex-col items-center justify-center p-6 bg-[var(--ui-bg)] rounded-xl border border-[var(--ui-line)] relative overflow-hidden">
                                 <div class="absolute inset-0 bg-yellow-500/5 blur-3xl rounded-full"></div>
                                 <div id="comp-rank-badge"
-                                    class="w-32 h-32 mb-4 bg-gradient-to-br from-yellow-400 to-yellow-600 rounded-full flex items-center justify-center border-4 border-[#0b1628] shadow-2xl relative z-10">
+                                    class="w-32 h-32 mb-4 bg-gradient-to-br from-yellow-400 to-yellow-600 rounded-full flex items-center justify-center border-4 border-[var(--ui-line)] shadow-2xl relative z-10">
                                     <span id="comp-rank-icon" class="text-5xl">🏆</span>
                                 </div>
                                 <h3 id="comp-rank-name"
@@ -840,7 +861,7 @@
                                         <span id="comp-rank-points-text" class="text-yellow-400">0 / 100 PTS</span>
                                     </div>
                                     <div
-                                        class="h-3 w-full bg-[#0b1628] rounded-full overflow-hidden border border-[#313145]">
+                                        class="h-3 w-full bg-[var(--ui-bg)] rounded-full overflow-hidden border border-[var(--ui-line)]">
                                         <div id="comp-rank-progress-bar"
                                             class="h-full bg-gradient-to-r from-yellow-600 to-yellow-400 transition-all duration-1000"
                                             style="width: 0%;"></div>
@@ -853,7 +874,7 @@
                             <h3 class="text-lg font-gaming text-blue-400 uppercase tracking-widest mb-4">Historial de
                                 Partidos (Clasificatorios)</h3>
                             <div id="comp-match-history"
-                                class="space-y-3 bg-[#111119] p-4 rounded-xl border border-[#313145] min-h-[200px] flex flex-col items-center justify-center text-slate-500 text-sm uppercase tracking-widest text-center">
+                                class="space-y-3 bg-[var(--ui-bg)] p-4 rounded-xl border border-[var(--ui-line)] min-h-[200px] flex flex-col items-center justify-center text-slate-500 text-sm uppercase tracking-widest text-center">
                                 <!-- Empty state por defecto -->
                                 <div>
                                     <div class="text-3xl mb-2 opacity-50">⚽</div>
@@ -866,9 +887,9 @@
 
                 <div id="tab-league" class="fm-tab">
                     <div
-                        class="max-w-6xl mx-auto glass-panel border border-[#313145] flex flex-col h-[80vh] overflow-hidden">
+                        class="max-w-6xl mx-auto glass-panel border border-[var(--ui-line)] flex flex-col h-[80vh] overflow-hidden">
                         <div
-                            class="bg-[#272738] p-3 font-bold text-xs tracking-widest uppercase border-b border-[#313145] flex items-center gap-4">
+                            class="bg-[var(--ui-card)] p-3 font-bold text-xs tracking-widest uppercase border-b border-[var(--ui-line)] flex items-center gap-4">
                             <button id="league-tab-local" class="league-sub-tab active"
                                 onclick="switchLeagueTab('local')">Liga Local</button>
                             <button id="league-tab-multi" class="league-sub-tab"
@@ -919,13 +940,13 @@
 
                 <div id="tab-season" class="fm-tab">
                     <div class="max-w-4xl mx-auto glass-panel flex flex-col h-[75vh] overflow-hidden">
-                        <div class="bg-[#272738] p-4 flex justify-between items-center border-b border-[#313145]">
+                        <div class="bg-[var(--ui-card)] p-4 flex justify-between items-center border-b border-[var(--ui-line)]">
                             <span class="text-xs font-bold uppercase tracking-widest">Resultados de Jornada</span>
                             <select id="season-matchday-select"
-                                class="bg-[#111119] border border-[#313145] text-xs text-white p-2 rounded outline-none"
+                                class="bg-[var(--ui-bg)] border border-[var(--ui-line)] text-xs text-white p-2 rounded outline-none"
                                 onchange="renderSeasonTab()"></select>
                         </div>
-                        <div class="flex-1 overflow-y-auto p-6 bg-[#111119]">
+                        <div class="flex-1 overflow-y-auto p-6 bg-[var(--ui-bg)]">
                             <div id="season-results-list" class="space-y-3 max-w-2xl mx-auto"></div>
                         </div>
                     </div>
@@ -941,8 +962,8 @@
                         </div>
 
                         <div id="training-days-grid" class="grid grid-cols-1 md:grid-cols-5 gap-4 mb-8">
-                            <div class="bg-[#111119] border border-[#313145] p-4 rounded text-center">
-                                <div class="text-[10px] font-bold text-slate-500 mb-3 uppercase">Lunes</div>
+                            <div class="bg-[var(--ui-bg)] border border-[var(--ui-line)] p-4 rounded text-center">
+                                <div class="text-[12px] font-bold text-slate-500 mb-3 uppercase">Lunes</div>
                                 <select id="train-mon" class="input-fm text-xs p-2 text-center cursor-pointer">
                                     <option value="atk">Ataque</option>
                                     <option value="def">Defensa</option>
@@ -950,8 +971,8 @@
                                     <option value="rest">Descanso</option>
                                 </select>
                             </div>
-                            <div class="bg-[#111119] border border-[#313145] p-4 rounded text-center">
-                                <div class="text-[10px] font-bold text-slate-500 mb-3 uppercase">Martes</div>
+                            <div class="bg-[var(--ui-bg)] border border-[var(--ui-line)] p-4 rounded text-center">
+                                <div class="text-[12px] font-bold text-slate-500 mb-3 uppercase">Martes</div>
                                 <select id="train-tue" class="input-fm text-xs p-2 text-center cursor-pointer">
                                     <option value="atk">Ataque</option>
                                     <option value="def" selected>Defensa</option>
@@ -959,8 +980,8 @@
                                     <option value="rest">Descanso</option>
                                 </select>
                             </div>
-                            <div class="bg-[#111119] border border-[#313145] p-4 rounded text-center">
-                                <div class="text-[10px] font-bold text-slate-500 mb-3 uppercase">Miércoles</div>
+                            <div class="bg-[var(--ui-bg)] border border-[var(--ui-line)] p-4 rounded text-center">
+                                <div class="text-[12px] font-bold text-slate-500 mb-3 uppercase">Miércoles</div>
                                 <select id="train-wed" class="input-fm text-xs p-2 text-center cursor-pointer">
                                     <option value="atk">Ataque</option>
                                     <option value="def">Defensa</option>
@@ -968,8 +989,8 @@
                                     <option value="rest">Descanso</option>
                                 </select>
                             </div>
-                            <div class="bg-[#111119] border border-[#313145] p-4 rounded text-center">
-                                <div class="text-[10px] font-bold text-slate-500 mb-3 uppercase">Jueves</div>
+                            <div class="bg-[var(--ui-bg)] border border-[var(--ui-line)] p-4 rounded text-center">
+                                <div class="text-[12px] font-bold text-slate-500 mb-3 uppercase">Jueves</div>
                                 <select id="train-thu" class="input-fm text-xs p-2 text-center cursor-pointer">
                                     <option value="atk">Ataque</option>
                                     <option value="def">Defensa</option>
@@ -978,8 +999,8 @@
                                 </select>
                             </div>
                             <div
-                                class="bg-[#111119] border border-blue-500/50 p-4 rounded text-center shadow-[inset_0_0_15px_rgba(59,130,246,0.1)]">
-                                <div class="text-[10px] font-bold text-blue-400 mb-3 uppercase">Viernes</div>
+                                class="bg-[var(--ui-bg)] border border-blue-500/50 p-4 rounded text-center shadow-[inset_0_0_15px_rgba(59,130,246,0.1)]">
+                                <div class="text-[12px] font-bold text-blue-400 mb-3 uppercase">Viernes</div>
                                 <select id="train-fri" class="input-fm text-xs p-2 text-center cursor-pointer">
                                     <option value="atk">Ataque</option>
                                     <option value="def">Defensa</option>
@@ -998,7 +1019,7 @@
 
                 <div id="tab-talk" class="fm-tab">
                     <div class="max-w-4xl mx-auto glass-panel p-8">
-                        <div class="text-center mb-8 border-b border-[#313145] pb-6">
+                        <div class="text-center mb-8 border-b border-[var(--ui-line)] pb-6">
                             <h2 class="text-2xl font-gaming text-white uppercase tracking-widest">Reunión de Plantilla
                             </h2>
                             <p class="text-slate-400 text-xs mt-2">Impacta la Moral global del equipo. <span
@@ -1006,7 +1027,7 @@
                         </div>
                         <div class="grid grid-cols-2 gap-6">
                             <div
-                                class="bg-[#111119] border border-[#313145] p-6 rounded-xl hover:border-blue-500 transition flex flex-col justify-between">
+                                class="bg-[var(--ui-bg)] border border-[var(--ui-line)] p-6 rounded-xl hover:border-blue-500 transition flex flex-col justify-between">
                                 <div class="mb-6">
                                     <div class="flex justify-between items-center mb-2">
                                         <h3 class="font-bold text-lg text-blue-400 uppercase tracking-widest">Tono
@@ -1017,14 +1038,14 @@
                                             title="Info">ℹ</button>
                                     </div>
                                     <img src="images/calma.webp" alt="Tono Calmado"
-                                        class="w-full rounded-lg border border-[#313145] object-cover"
+                                        class="w-full rounded-lg border border-[var(--ui-line)] object-cover"
                                         style="max-height:180px;">
                                 </div>
                                 <button onclick="executeTalk('calm')"
                                     class="btn-action w-full py-3 text-xs bg-blue-600">Dar Discurso</button>
                             </div>
                             <div
-                                class="bg-[#111119] border border-[#313145] p-6 rounded-xl hover:border-red-500 transition flex flex-col justify-between">
+                                class="bg-[var(--ui-bg)] border border-[var(--ui-line)] p-6 rounded-xl hover:border-red-500 transition flex flex-col justify-between">
                                 <div class="mb-6">
                                     <div class="flex justify-between items-center mb-2">
                                         <h3 class="font-bold text-lg text-red-500 uppercase tracking-widest">Tono
@@ -1035,7 +1056,7 @@
                                             title="Info">ℹ</button>
                                     </div>
                                     <img src="images/bronca.jpg" alt="Tono Agresivo"
-                                        class="w-full rounded-lg border border-[#313145] object-cover"
+                                        class="w-full rounded-lg border border-[var(--ui-line)] object-cover"
                                         style="max-height:180px;">
                                 </div>
                                 <button onclick="executeTalk('aggressive')"
@@ -1043,7 +1064,7 @@
                                     Bronca</button>
                             </div>
                             <div
-                                class="bg-[#111119] border border-[#313145] p-6 rounded-xl hover:border-yellow-500 transition flex flex-col justify-between">
+                                class="bg-[var(--ui-bg)] border border-[var(--ui-line)] p-6 rounded-xl hover:border-yellow-500 transition flex flex-col justify-between">
                                 <div class="mb-6">
                                     <div class="flex justify-between items-center mb-2">
                                         <h3 class="font-bold text-lg text-yellow-400 uppercase tracking-widest">Tono
@@ -1053,7 +1074,7 @@
                                             title="Info">ℹ</button>
                                     </div>
                                     <img src="images/entusiasmado.jpg" alt="Tono Apasionado"
-                                        class="w-full rounded-lg border border-[#313145] object-cover"
+                                        class="w-full rounded-lg border border-[var(--ui-line)] object-cover"
                                         style="max-height:180px;">
                                 </div>
                                 <button onclick="executeTalk('passionate')"
@@ -1061,7 +1082,7 @@
                                     Apasionado</button>
                             </div>
                             <div
-                                class="bg-[#111119] border border-[#313145] p-6 rounded-xl hover:border-green-500 transition flex flex-col justify-between">
+                                class="bg-[var(--ui-bg)] border border-[var(--ui-line)] p-6 rounded-xl hover:border-green-500 transition flex flex-col justify-between">
                                 <div class="mb-6">
                                     <div class="flex justify-between items-center mb-2">
                                         <h3 class="font-bold text-lg text-green-400 uppercase tracking-widest">Tono
@@ -1072,7 +1093,7 @@
                                             title="Info">ℹ</button>
                                     </div>
                                     <img src="images/asertivo.jpg" alt="Tono Asertivo"
-                                        class="w-full rounded-lg border border-[#313145] object-cover"
+                                        class="w-full rounded-lg border border-[var(--ui-line)] object-cover"
                                         style="max-height:180px;">
                                 </div>
                                 <button onclick="executeTalk('assertive')"
@@ -1086,7 +1107,7 @@
                 <div id="tab-squad" class="fm-tab">
                     <div class="glass-panel flex flex-col h-[80vh] overflow-hidden">
                         <div
-                            class="bg-[#272738] p-3 flex justify-between items-center text-xs font-bold uppercase tracking-widest border-b border-[#313145] shrink-0">
+                            class="bg-[var(--ui-card)] p-3 flex justify-between items-center text-xs font-bold uppercase tracking-widest border-b border-[var(--ui-line)] shrink-0">
                             <div class="flex items-center gap-4">
                                 <span>Plantilla del Club</span>
                                 <button onclick="executeTraining()"
@@ -1096,7 +1117,7 @@
                                     class="bg-red-600 hover:bg-red-500 text-white px-3 py-1.5 rounded transition shadow-lg flex items-center gap-2"
                                     title="Ver jugadores lesionados"><span>🤕</span>Enfermería</button>
                             </div>
-                            <span class="text-yellow-400 bg-[#111119] px-3 py-1 rounded">OVR 11 Titular: <span
+                            <span class="text-yellow-400 bg-[var(--ui-bg)] px-3 py-1 rounded">OVR 11 Titular: <span
                                     id="squad-ovr" class="font-black text-sm ml-1">0</span></span>
                         </div>
                         <div class="overflow-y-auto flex-1">
@@ -1137,10 +1158,10 @@
                 <div id="tab-tactics" class="fm-tab h-full">
                     <div class="max-w-6xl mx-auto h-full flex flex-col pb-4">
                         <div id="tactics-controls"
-                            class="flex justify-between items-center mb-4 shrink-0 bg-[#1c1c28] p-3 rounded-lg border border-[#313145]">
+                            class="flex justify-between items-center mb-4 shrink-0 bg-[var(--ui-card)] p-3 rounded-lg border border-[var(--ui-line)]">
                             <div class="text-xs text-slate-400 flex items-center gap-2">
                                 <span
-                                    class="bg-blue-600/20 text-blue-400 px-2 py-1 rounded font-mono text-[9px] uppercase font-bold">Guía</span>
+                                    class="bg-blue-600/20 text-blue-400 px-2 py-1 rounded font-mono text-[12px] uppercase font-bold">Guía</span>
                                 Arrastra jugadores sobre el campo para hacer sustituciones reales.
                             </div>
                             <div class="flex gap-3">
@@ -1148,7 +1169,7 @@
                                     class="btn-action px-6 py-2 text-xs font-bold uppercase shadow-lg bg-green-600">Auto
                                     Selección</button>
                                 <select id="tactics-formation"
-                                    class="bg-[#0f0f17] border border-[#313145] text-white text-xs font-bold p-2 rounded cursor-pointer outline-none focus:border-blue-500"
+                                    class="bg-[var(--ui-bg)] border border-[var(--ui-line)] text-white text-xs font-bold p-2 rounded cursor-pointer outline-none focus:border-blue-500"
                                     onchange="changeFormation()">
                                     <option value="4-4-2">Formación 4-4-2</option>
                                     <option value="4-3-3">Formación 4-3-3</option>
@@ -1174,12 +1195,12 @@
                                 </div>
                                 <div id="pitch-players" class="absolute inset-0"></div>
                             </div>
-                            <div id="tactics-bench" class="w-80 glass-panel flex flex-col border border-[#313145]"
+                            <div id="tactics-bench" class="w-80 glass-panel flex flex-col border border-[var(--ui-line)]"
                                 ondragover="allowDrop(event)" ondrop="dropOnBench(event)">
                                 <div
-                                    class="bg-[#272738] p-3 border-b border-[#313145] text-xs font-bold uppercase tracking-widest text-center text-slate-300">
+                                    class="bg-[var(--ui-card)] p-3 border-b border-[var(--ui-line)] text-xs font-bold uppercase tracking-widest text-center text-slate-300">
                                     Banquillo</div>
-                                <div id="bench-list" class="flex-1 overflow-y-auto p-3 bg-[#111119]"></div>
+                                <div id="bench-list" class="flex-1 overflow-y-auto p-3 bg-[var(--ui-bg)]"></div>
                                 <div id="bench-pagination" class="bench-pagination">
                                     <span id="bench-page-status" aria-live="polite"></span>
                                     <div class="flex gap-1">
@@ -1194,9 +1215,9 @@
 
                 <div id="tab-market" class="fm-tab h-full">
                     <div
-                        class="max-w-6xl mx-auto glass-panel flex flex-col h-full overflow-hidden border border-[#313145]">
+                        class="max-w-6xl mx-auto glass-panel flex flex-col h-full overflow-hidden border border-[var(--ui-line)]">
 
-                        <div class="bg-[#1c1c28] p-5 border-b border-[#313145] flex flex-col gap-5 shrink-0">
+                        <div class="bg-[var(--ui-card)] p-5 border-b border-[var(--ui-line)] flex flex-col gap-5 shrink-0">
                             <div class="flex justify-between items-center flex-wrap gap-y-3">
                                 <div class="flex gap-4">
                                     <button id="mode-buy"
@@ -1221,7 +1242,7 @@
                         </div>
 
                         <div
-                            class="bg-[#272738] p-3 flex gap-3 border-b border-[#313145] justify-center shadow-inner shrink-0">
+                            class="bg-[var(--ui-card)] p-3 flex gap-3 border-b border-[var(--ui-line)] justify-center shadow-inner shrink-0">
                             <button id="filter-ALL" class="filter-btn active" onclick="filterMarket('ALL')">Ver
                                 Todos</button>
                             <button id="filter-DEL" class="filter-btn" onclick="filterMarket('DEL')">DEL</button>
@@ -1230,7 +1251,7 @@
                             <button id="filter-POR" class="filter-btn" onclick="filterMarket('POR')">POR</button>
                         </div>
 
-                        <div class="market-scroll-outer flex-1 bg-[#111119]">
+                        <div class="market-scroll-outer flex-1 bg-[var(--ui-bg)]">
                             <div class="market-scroll-inner">
                                 <table class="fm-table market-table" id="market-table">
                                     <thead>
@@ -1309,9 +1330,9 @@
                                     MEGA PACK</div>
                             </div>
                         </div>
-                        <div class="mt-8 glass-panel p-6 rounded-xl border border-[#313145]">
+                        <div class="mt-8 glass-panel p-6 rounded-xl border border-[var(--ui-line)]">
                             <h3
-                                class="text-sm font-bold text-white uppercase tracking-widest mb-4 border-b border-[#313145] pb-2">
+                                class="text-sm font-bold text-white uppercase tracking-widest mb-4 border-b border-[var(--ui-line)] pb-2">
                                 Probabilidades y suerte acumulada</h3>
                             <div class="pack-pity-panel">
                                 <div>
@@ -1323,37 +1344,37 @@
                                 </p>
                             </div>
                             <div class="pack-odds-grid text-center text-xs">
-                                <div class="bg-[#111119] p-3 rounded border border-[#313145]">
+                                <div class="bg-[var(--ui-bg)] p-3 rounded border border-[var(--ui-line)]">
                                     <img loading="lazy" src="images/Bronce.png" class="w-12 h-16 mx-auto mb-2 rounded object-cover">
                                     <div class="text-amber-600 font-bold">Normal</div>
                                     <div id="pack-odds-normal" class="text-white font-mono text-lg">65%</div>
-                                    <div class="text-slate-500 text-[10px]">OVR &lt; 75</div>
+                                    <div class="text-slate-500 text-[12px]">OVR &lt; 75</div>
                                 </div>
-                                <div class="bg-[#111119] p-3 rounded border border-[#313145]">
+                                <div class="bg-[var(--ui-bg)] p-3 rounded border border-[var(--ui-line)]">
                                     <img loading="lazy" src="images/Plata3.png" class="w-12 h-16 mx-auto mb-2 rounded object-cover">
                                     <div class="text-slate-300 font-bold">Buena</div>
                                     <div id="pack-odds-good" class="text-white font-mono text-lg">27%</div>
-                                    <div class="text-slate-500 text-[10px]">OVR 75-84</div>
+                                    <div class="text-slate-500 text-[12px]">OVR 75-84</div>
                                 </div>
-                                <div class="bg-[#111119] p-3 rounded border border-yellow-500/30">
+                                <div class="bg-[var(--ui-bg)] p-3 rounded border border-yellow-500/30">
                                     <img loading="lazy" src="images/Oro3.png" class="w-12 h-16 mx-auto mb-2 rounded object-cover">
                                     <div class="text-yellow-400 font-bold">Élite</div>
                                     <div id="pack-odds-elite" class="text-white font-mono text-lg">6.5%</div>
-                                    <div class="text-slate-500 text-[10px]">OVR 85-88</div>
+                                    <div class="text-slate-500 text-[12px]">OVR 85-88</div>
                                 </div>
-                                <div class="bg-[#111119] p-3 rounded border border-cyan-500/30">
+                                <div class="bg-[var(--ui-bg)] p-3 rounded border border-cyan-500/30">
                                     <img loading="lazy" src="images/Icono3.png" class="w-12 h-16 mx-auto mb-2 rounded object-cover">
                                     <div class="text-cyan-400 font-bold">Top / Especial</div>
                                     <div id="pack-odds-top" class="text-white font-mono text-lg">1.5%</div>
-                                    <div class="text-slate-500 text-[10px]">OVR 89+</div>
+                                    <div class="text-slate-500 text-[12px]">OVR 89+</div>
                                 </div>
                             </div>
                             <div class="mt-4 grid grid-cols-2 gap-4 text-center text-xs">
-                                <div class="bg-[#111119] p-3 rounded border border-green-500/30">
+                                <div class="bg-[var(--ui-bg)] p-3 rounded border border-green-500/30">
                                     <div class="text-green-400 font-bold">Bonus Dinero</div>
                                     <div class="text-white font-mono">40% de probabilidad</div>
                                 </div>
-                                <div class="bg-[#111119] p-3 rounded border border-yellow-500/30">
+                                <div class="bg-[var(--ui-bg)] p-3 rounded border border-yellow-500/30">
                                     <div class="text-yellow-400 font-bold">◈ Bonus Premium</div>
                                     <div class="text-white font-mono">10% de probabilidad</div>
                                 </div>
@@ -1365,7 +1386,7 @@
                 <div id="tab-bet" class="fm-tab">
                     <div id="bet-grid" class="max-w-5xl mx-auto grid grid-cols-1 md:grid-cols-2 gap-8">
                         <div class="glass-panel p-8 border-t-4 border-yellow-500">
-                            <div class="text-center mb-6 border-b border-[#313145] pb-4">
+                            <div class="text-center mb-6 border-b border-[var(--ui-line)] pb-4">
                                 <h2 class="text-2xl font-gaming text-yellow-400 uppercase tracking-widest">Apuestas Simuladas</h2>
                                 <p class="text-xs text-slate-400 mt-2">Acierta Ganador = x1.5 | Acierta Resultado = x2.0
                                 </p>
@@ -1374,14 +1395,14 @@
 
                             <div class="space-y-5">
                                 <div>
-                                    <label class="text-[10px] uppercase font-bold text-slate-400 mb-2 block">Selecciona
+                                    <label class="text-[12px] uppercase font-bold text-slate-400 mb-2 block">Selecciona
                                         Partido de la Jornada</label>
                                     <select id="bet-match-select" class="input-fm text-xs p-3 cursor-pointer"></select>
                                 </div>
 
-                                <div class="flex items-center gap-6 p-4 bg-[#111119] rounded border border-[#313145]">
+                                <div class="flex items-center gap-6 p-4 bg-[var(--ui-bg)] rounded border border-[var(--ui-line)]">
                                     <div class="flex-1 text-center">
-                                        <label class="text-[10px] uppercase font-bold text-slate-400 mb-2 block">Goles
+                                        <label class="text-[12px] uppercase font-bold text-slate-400 mb-2 block">Goles
                                             Local</label>
                                         <div class="flex items-center justify-center gap-2">
                                             <button type="button" onclick="adjustBetGoal('bet-hg',-1)"
@@ -1393,9 +1414,9 @@
                                                 class="bet-goal-btn">+</button>
                                         </div>
                                     </div>
-                                    <div class="text-2xl font-black text-slate-600">−</div>
+                                    <div class="text-2xl font-black text-slate-500">−</div>
                                     <div class="flex-1 text-center">
-                                        <label class="text-[10px] uppercase font-bold text-slate-400 mb-2 block">Goles
+                                        <label class="text-[12px] uppercase font-bold text-slate-400 mb-2 block">Goles
                                             Visitante</label>
                                         <div class="flex items-center justify-center gap-2">
                                             <button type="button" onclick="adjustBetGoal('bet-ag',-1)"
@@ -1412,13 +1433,13 @@
                                 <div class="flex gap-4">
                                     <div class="flex-1">
                                         <label
-                                            class="text-[10px] uppercase font-bold text-slate-400 mb-2 block">Cantidad
+                                            class="text-[12px] uppercase font-bold text-slate-400 mb-2 block">Cantidad
                                             (Mín. 10)</label>
                                         <input type="number" id="bet-amount" class="input-fm font-mono" value="100"
                                             min="10">
                                     </div>
                                     <div class="flex-1">
-                                        <label class="text-[10px] uppercase font-bold text-slate-400 mb-2 block">Moneda
+                                        <label class="text-[12px] uppercase font-bold text-slate-400 mb-2 block">Moneda
                                             del juego</label>
                                         <select id="bet-currency" class="input-fm text-xs cursor-pointer">
                                             <option value="coins">Dinero del Club (€)</option>
@@ -1435,7 +1456,7 @@
 
                         <div class="glass-panel p-4 md:p-8 flex flex-col h-[50vh] md:h-[70vh]">
                             <h2
-                                class="text-sm font-bold uppercase text-white tracking-widest mb-4 border-b border-[#313145] pb-2">
+                                class="text-sm font-bold uppercase text-white tracking-widest mb-4 border-b border-[var(--ui-line)] pb-2">
                                 Billetes en Curso</h2>
                             <div id="active-bets-list" class="flex-1 overflow-y-auto space-y-3 pr-2"></div>
                         </div>
@@ -1444,9 +1465,9 @@
 
                 <div id="tab-tournaments" class="fm-tab">
                     <div
-                        class="max-w-6xl mx-auto glass-panel flex flex-col h-[80vh] overflow-hidden border border-[#313145]">
+                        class="max-w-6xl mx-auto glass-panel flex flex-col h-[80vh] overflow-hidden border border-[var(--ui-line)]">
                         <div
-                            class="bg-[#1c1c28] p-5 border-b border-[#313145] flex justify-between items-center shrink-0">
+                            class="bg-[var(--ui-card)] p-5 border-b border-[var(--ui-line)] flex justify-between items-center shrink-0">
                             <div>
                                 <h2 class="text-2xl font-gaming text-purple-400 uppercase tracking-widest mb-1">Torneos
                                     Globales</h2>
@@ -1459,13 +1480,13 @@
                                 Torneo</button>
                         </div>
                         <div
-                            class="bg-[#272738] p-3 flex gap-3 border-b border-[#313145] shadow-inner shrink-0 items-center justify-between">
+                            class="bg-[var(--ui-card)] p-3 flex gap-3 border-b border-[var(--ui-line)] shadow-inner shrink-0 items-center justify-between">
                             <button class="filter-btn active">Todos los Torneos</button>
                             <input type="text" id="tournaments-search-input"
-                                class="bg-[#111119] border border-[#313145] text-white text-xs px-3 py-1.5 rounded outline-none w-64"
+                                class="bg-[var(--ui-bg)] border border-[var(--ui-line)] text-white text-xs px-3 py-1.5 rounded outline-none w-64"
                                 placeholder="Buscar torneo por nombre..." oninput="renderTournamentsList()">
                         </div>
-                        <div class="flex-1 overflow-y-auto bg-[#111119]">
+                        <div class="flex-1 overflow-y-auto bg-[var(--ui-bg)]">
                             <table class="fm-table text-sm w-full">
                                 <thead>
                                     <tr>
@@ -1490,7 +1511,7 @@
         </div>
     </div>
 
-    <div id="match-modal" class="view-section bg-[#0a0a0f] hidden flex-col z-[100]">
+    <div id="match-modal" class="view-section bg-[var(--ui-bg)] hidden flex-col z-[100]">
 
         <!-- HEADER: Scoreboard Broadcast Local -->
         <header class="broadcast-scoreboard m-2 md:m-4 shrink-0 relative p-2 md:p-4 flex flex-col gap-1 md:gap-2">
@@ -1513,11 +1534,11 @@
                     <div
                         class="bg-black/50 border border-slate-700 px-2 md:px-4 py-0.5 md:py-1 rounded-full mb-1 md:mb-2">
                         <span id="match-time"
-                            class="font-mono text-[10px] md:text-sm text-yellow-400 font-bold tracking-widest">00:00</span>
+                            class="font-mono text-[12px] md:text-sm text-yellow-400 font-bold tracking-widest">00:00</span>
                     </div>
                     <div class="flex items-center gap-2 md:gap-4 text-2xl md:text-4xl font-gaming font-bold">
                         <span id="sim-home-score" class="broadcast-score-value">0</span>
-                        <span class="text-slate-600">-</span>
+                        <span class="text-slate-500">-</span>
                         <span id="sim-away-score" class="broadcast-score-value">0</span>
                     </div>
                     <span id="match-phase-label" class="match-phase-label">PREVIA</span>
@@ -1559,7 +1580,7 @@
             <!-- CENTER TOP: Match Stats -->
             <div class="fm-panel-card fm-stats-panel">
                 <div class="fm-panel-header">
-                    <span>Match Stats</span>
+                    <span>Estadísticas</span>
                     <span class="fm-panel-dots">&#9679;&#9679;&#9679;</span>
                 </div>
                 <div class="fm-stats-content">
@@ -1577,7 +1598,7 @@
                         </div>
                         <span id="fm-stat-shots-away" class="fm-stat-val">0</span>
                     </div>
-                    <div class="fm-stat-label-center">Shots</div>
+                    <div class="fm-stat-label-center">Tiros</div>
                     <div class="fm-stat-row">
                         <span id="fm-stat-sot-home" class="fm-stat-val">0</span>
                         <div class="fm-stat-bar-wrap">
@@ -1588,7 +1609,7 @@
                         </div>
                         <span id="fm-stat-sot-away" class="fm-stat-val">0</span>
                     </div>
-                    <div class="fm-stat-label-center">Shots On Target</div>
+                    <div class="fm-stat-label-center">Tiros a puerta</div>
                     <div class="fm-stat-row">
                         <span id="fm-stat-xg-home" class="fm-stat-val">0.00</span>
                         <div class="fm-stat-bar-wrap">
@@ -1610,7 +1631,7 @@
                         </div>
                         <span id="fm-stat-corners-away" class="fm-stat-val">0</span>
                     </div>
-                    <div class="fm-stat-label-center">Corners</div>
+                    <div class="fm-stat-label-center">Córners</div>
                     <div class="fm-stat-row">
                         <span id="fm-stat-fouls-home" class="fm-stat-val">0</span>
                         <div class="fm-stat-bar-wrap">
@@ -1632,14 +1653,14 @@
                         </div>
                         <span id="fm-stat-poss-away" class="fm-stat-val">50%</span>
                     </div>
-                    <div class="fm-stat-label-center">Possession</div>
+                    <div class="fm-stat-label-center">Posesión</div>
                 </div>
             </div>
 
             <!-- RIGHT TOP: Match Events -->
             <div class="fm-panel-card fm-events-panel">
                 <div class="fm-panel-header">
-                    <span>Match Events</span>
+                    <span>Jugadas</span>
                     <span class="fm-panel-dots">&#9679;&#9679;</span>
                 </div>
                 <div class="fm-events-tabs">
@@ -1661,7 +1682,7 @@
             <!-- BOTTOM LEFT: Dugout -->
             <div class="fm-panel-card fm-dugout-panel">
                 <div class="fm-panel-header">
-                    <span>Dugout</span>
+                    <span>Banquillo</span>
                 </div>
                 <div id="fm-dugout-content" class="fm-dugout-content">
                     <div id="match-halftime" class="hidden">
@@ -1683,7 +1704,7 @@
                         <div class="fm-dugout-section">
                             <div class="fm-dugout-label">Análisis Final</div>
                             <div class="text-center mt-2">
-                                <div class="text-[10px] text-slate-500 uppercase tracking-widest font-bold mb-1">
+                                <div class="text-[12px] text-slate-500 uppercase tracking-widest font-bold mb-1">
                                     Ingresos</div>
                                 <div class="text-green-400 font-bold text-xl font-mono" id="match-coins">+0 €</div>
                                 <div class="text-white text-xs mt-2 font-bold" id="match-pts">+0 Pts</div>
@@ -1693,7 +1714,7 @@
                         </div>
                     </div>
                     <div id="fm-dugout-narrative" class="fm-dugout-narrative">
-                        <div class="text-blue-400 text-[10px]">Esperando inicio del partido...</div>
+                        <div class="text-blue-400 text-[12px]">Esperando inicio del partido...</div>
                     </div>
                 </div>
             </div>
@@ -1759,7 +1780,7 @@
             class="glass-panel max-w-2xl mx-auto w-full p-10 shadow-[0_0_50px_rgba(0,0,0,0.8)] border-t-4 border-slate-500 relative">
             <button onclick="closeSubpage()"
                 class="absolute top-4 right-6 text-slate-500 hover:text-white text-3xl font-bold transition">&times;</button>
-            <h1 class="text-2xl font-bold text-white uppercase tracking-widest mb-8 border-b border-[#313145] pb-4">
+            <h1 class="text-2xl font-bold text-white uppercase tracking-widest mb-8 border-b border-[var(--ui-line)] pb-4">
                 Ajustes del Sistema</h1>
 
             <div class="space-y-8">
@@ -1767,15 +1788,15 @@
                 <div id="settings-sim-speed-section" class="hidden">
                     <h3 class="text-xs text-yellow-400 font-bold uppercase mb-4 tracking-widest">Velocidad de Simulación
                         (Modo Local)</h3>
-                    <div class="space-y-4 bg-[#111119] p-6 rounded border border-[#313145]">
+                    <div class="space-y-4 bg-[var(--ui-bg)] p-6 rounded border border-[var(--ui-line)]">
                         <div class="flex items-center justify-between">
                             <label class="text-xs text-slate-300 font-bold uppercase">Velocidad del Partido</label>
                             <div class="flex items-center gap-3 w-1/2">
-                                <span class="text-[10px] text-slate-500">🐢</span>
+                                <span class="text-[12px] text-slate-500">🐢</span>
                                 <input type="range" id="setting-sim-speed"
                                     class="flex-1 cursor-pointer accent-yellow-400" min="1" max="5" step="1" value="3"
                                     oninput="updateSimSpeed(this.value)">
-                                <span class="text-[10px] text-slate-500">🐇</span>
+                                <span class="text-[12px] text-slate-500">🐇</span>
                             </div>
                         </div>
                     </div>
@@ -1783,7 +1804,7 @@
 
                 <div>
                     <h3 class="text-xs text-blue-400 font-bold uppercase mb-4 tracking-widest">Audio y Preferencias</h3>
-                    <div class="space-y-6 bg-[#111119] p-6 rounded border border-[#313145]">
+                    <div class="space-y-6 bg-[var(--ui-bg)] p-6 rounded border border-[var(--ui-line)]">
                         <div class="flex items-center justify-between">
                             <label class="text-xs text-slate-300 font-bold uppercase">Música de Menús</label>
                             <input type="range" id="setting-music" class="w-1/2 cursor-pointer" min="0" max="1"
@@ -1797,7 +1818,7 @@
                 <div>
                     <h3 class="text-xs text-blue-400 font-bold uppercase mb-4 tracking-widest">Información Legal</h3>
                     <div
-                        class="text-xs text-slate-400 space-y-3 font-mono bg-[#111119] p-6 rounded border border-[#313145]">
+                        class="text-xs text-slate-400 space-y-3 font-mono bg-[var(--ui-bg)] p-6 rounded border border-[var(--ui-line)]">
                         <button type="button" class="block w-full text-left cursor-pointer hover:text-white transition"
                             onclick="document.getElementById('modal-terms').classList.remove('hidden')">» Términos y
                             Condiciones</button>
@@ -1807,7 +1828,7 @@
                             onclick="showLegalModal('aviso')">» Aviso Legal</button>
                         <button type="button" class="block w-full text-left cursor-pointer hover:text-white transition"
                             onclick="showLegalModal('creditos')">» Créditos</button>
-                        <div class="border-t border-[#313145] pt-3 mt-3 text-slate-500">Versión: Build 10.0.1 Stable
+                        <div class="border-t border-[var(--ui-line)] pt-3 mt-3 text-slate-500">Versión: Build 10.0.1 Stable
                             Release</div>
                     </div>
                 </div>
@@ -1820,31 +1841,31 @@
             class="glass-panel max-w-4xl mx-auto w-full p-10 shadow-[0_0_50px_rgba(0,0,0,0.8)] border-t-4 border-yellow-500 relative">
             <button onclick="closeSubpage()"
                 class="absolute top-4 right-6 text-slate-500 hover:text-white text-3xl font-bold transition">&times;</button>
-            <h1 class="text-2xl font-bold text-white uppercase tracking-widest mb-8 border-b border-[#313145] pb-4">
+            <h1 class="text-2xl font-bold text-white uppercase tracking-widest mb-8 border-b border-[var(--ui-line)] pb-4">
                 Historial del Mánager</h1>
 
             <div class="grid grid-cols-2 md:grid-cols-4 gap-6 mb-8 text-center">
-                <div class="bg-[#111119] p-6 rounded-xl border border-[#313145]">
-                    <div class="text-[10px] text-slate-400 uppercase tracking-widest mb-2 font-bold">Goles Anotados
+                <div class="bg-[var(--ui-bg)] p-6 rounded-xl border border-[var(--ui-line)]">
+                    <div class="text-[12px] text-slate-400 uppercase tracking-widest mb-2 font-bold">Goles Anotados
                     </div>
                     <div id="stat-goals" class="text-4xl font-bold font-mono text-white">0</div>
                 </div>
-                <div class="bg-[#111119] p-6 rounded-xl border border-[#313145]">
-                    <div class="text-[10px] text-slate-400 uppercase tracking-widest mb-2 font-bold">Partidos Totales
+                <div class="bg-[var(--ui-bg)] p-6 rounded-xl border border-[var(--ui-line)]">
+                    <div class="text-[12px] text-slate-400 uppercase tracking-widest mb-2 font-bold">Partidos Totales
                     </div>
                     <div id="stat-matches" class="text-4xl font-bold font-mono text-blue-400">0</div>
                 </div>
-                <div class="bg-[#111119] p-6 rounded-xl border border-[#313145] shadow-[0_0_15px_rgba(234,179,8,0.2)]">
-                    <div class="text-[10px] text-yellow-600 uppercase tracking-widest mb-2 font-bold">Títulos Liga</div>
+                <div class="bg-[var(--ui-bg)] p-6 rounded-xl border border-[var(--ui-line)] shadow-[0_0_15px_rgba(234,179,8,0.2)]">
+                    <div class="text-[12px] text-yellow-600 uppercase tracking-widest mb-2 font-bold">Títulos Liga</div>
                     <div id="stat-trophies" class="text-4xl font-bold font-mono text-yellow-400">0</div>
                 </div>
-                <div class="bg-[#111119] p-6 rounded-xl border border-[#313145]">
-                    <div class="text-[10px] text-slate-400 uppercase tracking-widest mb-2 font-bold">Victorias</div>
+                <div class="bg-[var(--ui-bg)] p-6 rounded-xl border border-[var(--ui-line)]">
+                    <div class="text-[12px] text-slate-400 uppercase tracking-widest mb-2 font-bold">Victorias</div>
                     <div id="stat-wins" class="text-4xl font-bold font-mono text-green-400">0</div>
                 </div>
             </div>
 
-            <div class="bg-[#111119] p-8 rounded-xl border border-[#313145]">
+            <div class="bg-[var(--ui-bg)] p-8 rounded-xl border border-[var(--ui-line)]">
                 <table class="w-full text-sm font-mono text-slate-300">
                     <tr class="border-b border-slate-700">
                         <td class="py-4 font-bold text-xs uppercase tracking-widest text-slate-400">Empates Históricos
@@ -1866,48 +1887,48 @@
             class="glass-panel max-w-4xl mx-auto w-full p-8 shadow-[0_0_50px_rgba(0,0,0,0.8)] border-t-4 border-blue-500 relative flex flex-col h-[80vh]">
             <button onclick="closeSubpage()"
                 class="absolute top-4 right-6 text-slate-500 hover:text-white text-3xl font-bold transition">&times;</button>
-            <h1 class="text-2xl font-bold text-white uppercase tracking-widest mb-6 border-b border-[#313145] pb-4">
+            <h1 class="text-2xl font-bold text-white uppercase tracking-widest mb-6 border-b border-[var(--ui-line)] pb-4">
                 Centro de Amigos</h1>
 
             <div class="flex gap-6 flex-1 min-h-0">
                 <!-- Left: Add Friend + Pending Requests -->
                 <div class="w-1/3 flex flex-col gap-6">
-                    <div class="bg-[#111119] p-5 rounded-xl border border-[#313145]">
+                    <div class="bg-[var(--ui-bg)] p-5 rounded-xl border border-[var(--ui-line)]">
                         <h3 class="text-xs text-blue-400 font-bold uppercase mb-3 tracking-widest">Añadir Mánager</h3>
-                        <div class="mb-4 text-center border-b border-[#313145] pb-3">
-                            <div class="text-[10px] text-slate-400 uppercase tracking-widest mb-1">Tu Código de Amigo</div>
+                        <div class="mb-4 text-center border-b border-[var(--ui-line)] pb-3">
+                            <div class="text-[12px] text-slate-400 uppercase tracking-widest mb-1">Tu Código de Amigo</div>
                             <div id="my-friend-code" class="text-xl font-mono text-yellow-400 font-bold select-all cursor-pointer" onclick="navigator.clipboard.writeText(this.innerText); showAlert('Código copiado');">--------</div>
                         </div>
                         <div class="flex flex-col gap-2 relative">
 
                             <input type="text" id="friend-search-input" class="input-fm text-xs text-center font-mono uppercase" placeholder="CÓDIGO (8 CARACT.)" maxlength="8">
                             <button onclick="searchFriends()" id="btn-search-friends"
-                                class="btn-action w-full py-2 text-[10px] tracking-widest bg-blue-600 hover:bg-blue-500 transition">
+                                class="btn-action w-full py-2 text-[12px] tracking-widest bg-blue-600 hover:bg-blue-500 transition">
                                 AÑADIR POR CÓDIGO
                             </button>
                             <!-- Search Results Container -->
-                            <div id="friend-search-results" class="hidden mt-2 p-2 bg-[#0e0e15] border border-[#313145] rounded-xl max-h-48 overflow-y-auto custom-scrollbar flex flex-col gap-2">
+                            <div id="friend-search-results" class="hidden mt-2 p-2 bg-[var(--ui-bg)] border border-[var(--ui-line)] rounded-xl max-h-48 overflow-y-auto custom-scrollbar flex flex-col gap-2">
                             </div>
                         </div>
                     </div>
-                    <div class="bg-[#111119] p-5 rounded-xl border border-[#313145] flex-1 flex flex-col min-h-0">
+                    <div class="bg-[var(--ui-bg)] p-5 rounded-xl border border-[var(--ui-line)] flex-1 flex flex-col min-h-0">
                         <h3 class="text-xs text-yellow-400 font-bold uppercase mb-3 tracking-widest">Solicitudes (<span
                                 id="friend-requests-count">0</span>)</h3>
                         <div id="friend-requests-list" class="flex-1 overflow-y-auto space-y-2 pr-1 custom-scrollbar">
                             <!-- Populated by JS -->
-                            <div class="text-[10px] text-slate-500 italic text-center mt-4" id="empty-requests-msg">No
+                            <div class="text-[12px] text-slate-500 italic text-center mt-4" id="empty-requests-msg">No
                                 hay solicitudes</div>
                         </div>
                     </div>
                 </div>
 
                 <!-- Right: Friends List -->
-                <div class="w-2/3 bg-[#111119] p-5 rounded-xl border border-[#313145] flex flex-col min-h-0">
+                <div class="w-2/3 bg-[var(--ui-bg)] p-5 rounded-xl border border-[var(--ui-line)] flex flex-col min-h-0">
                     <h3 class="text-xs text-green-400 font-bold uppercase mb-3 tracking-widest">Mis Amigos (<span
                             id="friends-count">0</span>)</h3>
                     <div id="friends-list" class="flex-1 overflow-y-auto space-y-3 pr-2 custom-scrollbar">
                         <!-- Populated by JS -->
-                        <div class="text-[11px] text-slate-500 italic text-center mt-10" id="empty-friends-msg">Añade
+                        <div class="text-[13px] text-slate-500 italic text-center mt-10" id="empty-friends-msg">Añade
                             amigos para poder invitarles a partidos 1vs1 privados.</div>
                     </div>
                 </div>
@@ -1923,7 +1944,7 @@
                 class="absolute top-4 right-6 text-slate-500 hover:text-white font-bold text-2xl transition">&times;</button>
             <h2 class="text-xl font-gaming text-green-400 mb-4 uppercase tracking-widest">Elegir ganador</h2>
             <input type="hidden" id="resolve-tournament-id">
-            <label for="resolve-tournament-winner" class="text-[10px] uppercase font-bold text-slate-400 block mb-1 text-left">Participante</label>
+            <label for="resolve-tournament-winner" class="text-[12px] uppercase font-bold text-slate-400 block mb-1 text-left">Participante</label>
             <select id="resolve-tournament-winner" class="input-fm text-xs w-full cursor-pointer mb-4"></select>
             <button type="button" onclick="resolveTournament()" class="w-full btn-action py-3 rounded font-bold tracking-widest text-sm">CONFIRMAR GANADOR</button>
         </div>
@@ -1940,12 +1961,12 @@
             <p class="simulation-notice" role="note"><strong>Simulación: sin dinero real.</strong> La entrada se paga con monedas ficticias.</p>
             <form id="create-tournament-form" class="space-y-4 text-left">
                 <div>
-                    <label class="text-[10px] uppercase font-bold text-slate-400 block mb-1">Nombre del Torneo</label>
+                    <label class="text-[12px] uppercase font-bold text-slate-400 block mb-1">Nombre del Torneo</label>
                     <input type="text" id="tournament-name" class="input-fm text-xs w-full" required maxlength="30"
                         placeholder="Ej: Copa Tussi 2024">
                 </div>
                 <div>
-                    <label class="text-[10px] uppercase font-bold text-slate-400 block mb-1">Rango Mínimo
+                    <label class="text-[12px] uppercase font-bold text-slate-400 block mb-1">Rango Mínimo
                         Exigido</label>
                     <select id="tournament-min-rank" class="input-fm text-xs w-full cursor-pointer">
                         <option value="Novato">Novato</option>
@@ -1961,11 +1982,11 @@
                 </div>
                 <div class="flex gap-2">
                     <div class="w-2/3">
-                        <label class="text-[10px] uppercase font-bold text-slate-400 block mb-1">Entrada (monedas ficticias)</label>
+                        <label class="text-[12px] uppercase font-bold text-slate-400 block mb-1">Entrada (monedas ficticias)</label>
                         <input type="number" id="tournament-entry-fee" class="input-fm text-xs w-full" min="0" value="0" placeholder="0 = Gratis">
                     </div>
                     <div class="w-1/3">
-                        <label class="text-[10px] uppercase font-bold text-slate-400 block mb-1">Moneda</label>
+                        <label class="text-[12px] uppercase font-bold text-slate-400 block mb-1">Moneda</label>
                         <select id="tournament-currency" class="input-fm text-xs w-full cursor-pointer">
                             <option value="coins">Monedas</option>
                             <option value="premium">Premium</option>
@@ -1975,14 +1996,14 @@
                 <!-- NUEVOS SELECTORES DE REGLAS -->
                 <div class="flex gap-2">
                     <div class="w-1/2">
-                        <label class="text-[10px] uppercase font-bold text-slate-400 block mb-1">Formato</label>
+                        <label class="text-[12px] uppercase font-bold text-slate-400 block mb-1">Formato</label>
                         <select id="tournament-format" class="input-fm text-xs w-full cursor-pointer">
                             <option value="Ida">Solo Ida</option>
                             <option value="Ida y Vuelta">Ida y Vuelta</option>
                         </select>
                     </div>
                     <div class="w-1/2">
-                        <label class="text-[10px] uppercase font-bold text-slate-400 block mb-1">Sustituciones</label>
+                        <label class="text-[12px] uppercase font-bold text-slate-400 block mb-1">Sustituciones</label>
                         <select id="tournament-subs" class="input-fm text-xs w-full cursor-pointer">
                             <option value="3">3 Cambios</option>
                             <option value="5">5 Cambios</option>
@@ -1991,7 +2012,7 @@
                     </div>
                 </div>
                 <div>
-                    <label class="text-[10px] uppercase font-bold text-slate-400 block mb-1">Contraseña (Dejar vacío
+                    <label class="text-[12px] uppercase font-bold text-slate-400 block mb-1">Contraseña (Dejar vacío
                         para Público)</label>
                     <input type="password" id="tournament-password" class="input-fm text-xs w-full"
                         placeholder="Contraseña opcional">
@@ -2011,7 +2032,7 @@
             <button onclick="document.getElementById('modal-join-tournament').classList.add('hidden')"
                 class="absolute top-4 right-6 text-slate-500 hover:text-white font-bold text-2xl transition">&times;</button>
             <h2 class="text-xl font-gaming text-yellow-400 mb-2 uppercase tracking-widest">Torneo Privado</h2>
-            <p class="text-slate-400 mb-4 text-[10px] uppercase tracking-widest">Introduce la contraseña de acceso</p>
+            <p class="text-slate-400 mb-4 text-[12px] uppercase tracking-widest">Introduce la contraseña de acceso</p>
             <input type="hidden" id="join-tournament-id">
             <input type="hidden" id="join-tournament-req-rank">
             <input type="password" id="join-tournament-password" class="input-fm text-xs w-full mb-4 text-center"
@@ -2030,9 +2051,9 @@
                 class="font-bold text-white text-sm">Amigo</span> te ha retado a un duelo privado.</p>
         <div class="flex gap-3">
             <button onclick="reject1v1Invite()"
-                class="flex-1 bg-red-600 hover:bg-red-500 py-2 rounded text-[10px] font-bold uppercase tracking-widest transition shadow-lg">Declinar</button>
+                class="flex-1 bg-red-600 hover:bg-red-500 py-2 rounded text-[12px] font-bold uppercase tracking-widest transition shadow-lg">Declinar</button>
             <button onclick="accept1v1Invite()"
-                class="flex-1 bg-green-600 hover:bg-green-500 py-2 rounded text-[10px] font-bold uppercase tracking-widest transition shadow-[0_0_15px_rgba(34,197,94,0.6)]">Aceptar
+                class="flex-1 bg-green-600 hover:bg-green-500 py-2 rounded text-[12px] font-bold uppercase tracking-widest transition shadow-[0_0_15px_rgba(34,197,94,0.6)]">Aceptar
                 Duelo</button>
         </div>
     </div>
@@ -2046,7 +2067,7 @@
                 ha concluido</p>
 
             <div id="season-trophy"
-                class="hidden mb-4 md:mb-8 bg-[#111119] border border-yellow-500/50 p-4 md:p-8 rounded-xl">
+                class="hidden mb-4 md:mb-8 bg-[var(--ui-bg)] border border-yellow-500/50 p-4 md:p-8 rounded-xl">
                 <div
                     class="text-3xl md:text-5xl mb-2 md:mb-4 font-gaming text-yellow-400 drop-shadow-[0_0_15px_rgba(234,179,8,0.8)]">
                     TROPHY
@@ -2056,7 +2077,7 @@
                 <p class="text-xs text-slate-300 font-mono">+1 Título de Liga añadido a tu palmarés</p>
             </div>
 
-            <div id="season-no-trophy" class="mb-4 md:mb-8 bg-[#111119] border border-slate-700 p-4 md:p-8 rounded-xl">
+            <div id="season-no-trophy" class="mb-4 md:mb-8 bg-[var(--ui-bg)] border border-slate-700 p-4 md:p-8 rounded-xl">
                 <h3 class="text-base md:text-xl font-bold text-white uppercase tracking-widest mb-2">Posición Final:
                     <span id="season-pos" class="text-blue-400 text-xl md:text-3xl ml-2"></span>
                 </h3>
@@ -2079,53 +2100,53 @@
                 onclick="closeStore()">&times;</button>
             <h2 class="text-xl font-gaming text-yellow-400 mb-2 uppercase tracking-widest">Tienda Simulada</h2>
             <p class="simulation-notice" role="note"><strong>Simulación: sin dinero real.</strong> Las monedas son ficticias y gratuitas. Nunca te pediremos datos de pago.</p>
-            <p class="text-[10px] text-sky-300 uppercase tracking-widest mb-6">Selecciona un paquete de monedas</p>
+            <p class="text-[12px] text-sky-300 uppercase tracking-widest mb-6">Selecciona un paquete de monedas</p>
 
             <!-- Packs de monedas (solo 1 a la vez) -->
             <div class="grid grid-cols-2 md:grid-cols-3 gap-2 md:gap-3 mb-4 md:mb-6" id="store-packs">
                 <button onclick="selectPack(500)" class="store-pack" data-pack="500">
                     <div class="text-2xl font-bold font-mono text-yellow-400">500</div>
-                    <div class="text-[9px] text-sky-300 uppercase mt-1">Basico</div>
+                    <div class="text-[12px] text-sky-300 uppercase mt-1">Basico</div>
                     <div class="pack-price">Gratis</div>
                 </button>
                 <button onclick="selectPack(2000)" class="store-pack" data-pack="2000">
                     <div class="text-2xl font-bold font-mono text-yellow-400">2.000</div>
-                    <div class="text-[9px] text-sky-300 uppercase mt-1">Estandar</div>
+                    <div class="text-[12px] text-sky-300 uppercase mt-1">Estandar</div>
                     <div class="pack-price">Gratis</div>
                 </button>
                 <button onclick="selectPack(5000)" class="store-pack" data-pack="5000">
                     <div class="text-2xl font-bold font-mono text-yellow-400">5.000</div>
-                    <div class="text-[9px] text-sky-300 uppercase mt-1">Premium</div>
+                    <div class="text-[12px] text-sky-300 uppercase mt-1">Premium</div>
                     <div class="pack-price">Gratis</div>
                 </button>
                 <button onclick="selectPack(10000)" class="store-pack" data-pack="10000">
                     <div class="text-2xl font-bold font-mono text-yellow-400">10.000</div>
-                    <div class="text-[9px] text-yellow-500 uppercase mt-1 font-bold">VIP</div>
+                    <div class="text-[12px] text-yellow-500 uppercase mt-1 font-bold">VIP</div>
                     <div class="pack-price">Gratis</div>
                 </button>
                 <button onclick="selectPack(25000)" class="store-pack" data-pack="25000">
                     <div class="text-2xl font-bold font-mono text-yellow-400">25.000</div>
-                    <div class="text-[9px] text-yellow-500 uppercase mt-1 font-bold">Elite</div>
+                    <div class="text-[12px] text-yellow-500 uppercase mt-1 font-bold">Elite</div>
                     <div class="pack-price">Gratis</div>
                 </button>
                 <button onclick="selectPack(50000)" class="store-pack" data-pack="50000">
                     <div class="text-2xl font-bold font-mono text-yellow-400">50.000</div>
-                    <div class="text-[9px] text-yellow-500 uppercase mt-1 font-bold">Leyenda</div>
+                    <div class="text-[12px] text-yellow-500 uppercase mt-1 font-bold">Leyenda</div>
                     <div class="pack-price">Gratis</div>
                 </button>
             </div>
 
             <!-- Paquete elegido -->
-            <div class="bg-[#0b1628] border border-[#1e3a5f] rounded-lg p-4 mb-6">
+            <div class="bg-[var(--ui-bg)] border border-[var(--ui-line)] rounded-lg p-4 mb-6">
                 <div class="flex justify-between items-center mb-3">
                     <span class="text-xs font-bold text-sky-300 uppercase tracking-widest">Paquete elegido</span>
                     <button onclick="clearCart()"
-                        class="text-[9px] text-red-400 hover:text-red-300 uppercase font-bold cursor-pointer">Quitar</button>
+                        class="text-[12px] text-red-400 hover:text-red-300 uppercase font-bold cursor-pointer">Quitar</button>
                 </div>
                 <div id="cart-items-list" class="space-y-2 mb-3">
                     <div class="text-sky-500 text-xs text-center italic">Ningún paquete seleccionado</div>
                 </div>
-                <div class="border-t border-[#1e3a5f] pt-3 flex justify-between items-center">
+                <div class="border-t border-[var(--ui-line)] pt-3 flex justify-between items-center">
                     <span class="text-xs font-bold text-white uppercase">Total:</span>
                     <div class="text-right">
                         <span id="cart-total" class="text-xl font-bold font-mono text-yellow-400">0</span>
@@ -2203,13 +2224,13 @@
                 class="absolute top-4 right-6 text-slate-500 hover:text-white text-3xl font-bold transition cursor-pointer">&times;</button>
             <h2 class="text-2xl font-gaming text-yellow-400 uppercase tracking-widest text-center mb-2">Sistema de
                 Rangos</h2>
-            <p class="text-slate-400 text-xs text-center uppercase tracking-widest mb-6 border-b border-[#313145] pb-4">
+            <p class="text-slate-400 text-xs text-center uppercase tracking-widest mb-6 border-b border-[var(--ui-line)] pb-4">
                 Gana 100 PTS para subir de subrango</p>
 
             <div class="overflow-y-auto pr-2 space-y-3 flex-1 custom-scrollbar">
                 <!-- Rank Items -->
                 <div
-                    class="flex items-center gap-4 p-3 bg-[#111119] rounded-lg border border-[#313145] hover:border-slate-500 transition-colors">
+                    class="flex items-center gap-4 p-3 bg-[var(--ui-bg)] rounded-lg border border-[var(--ui-line)] hover:border-slate-500 transition-colors">
                     <div class="text-3xl w-12 text-center drop-shadow-md">🥉</div>
                     <div>
                         <div class="text-sm font-bold text-white uppercase tracking-widest">Novato</div>
@@ -2217,7 +2238,7 @@
                     </div>
                 </div>
                 <div
-                    class="flex items-center gap-4 p-3 bg-[#111119] rounded-lg border border-[#313145] hover:border-slate-400 transition-colors">
+                    class="flex items-center gap-4 p-3 bg-[var(--ui-bg)] rounded-lg border border-[var(--ui-line)] hover:border-slate-400 transition-colors">
                     <div class="text-3xl w-12 text-center drop-shadow-md">🥈</div>
                     <div>
                         <div class="text-sm font-bold text-white uppercase tracking-widest">Principiante</div>
@@ -2225,7 +2246,7 @@
                     </div>
                 </div>
                 <div
-                    class="flex items-center gap-4 p-3 bg-[#111119] rounded-lg border border-[#313145] hover:border-amber-600 transition-colors">
+                    class="flex items-center gap-4 p-3 bg-[var(--ui-bg)] rounded-lg border border-[var(--ui-line)] hover:border-amber-600 transition-colors">
                     <div class="text-3xl w-12 text-center drop-shadow-md">🎖️</div>
                     <div>
                         <div class="text-sm font-bold text-white uppercase tracking-widest">Amateur</div>
@@ -2233,7 +2254,7 @@
                     </div>
                 </div>
                 <div
-                    class="flex items-center gap-4 p-3 bg-[#111119] rounded-lg border border-[#313145] hover:border-blue-400 transition-colors">
+                    class="flex items-center gap-4 p-3 bg-[var(--ui-bg)] rounded-lg border border-[var(--ui-line)] hover:border-blue-400 transition-colors">
                     <div class="text-3xl w-12 text-center drop-shadow-md">🏅</div>
                     <div>
                         <div class="text-sm font-bold text-white uppercase tracking-widest">Intermedio</div>
@@ -2241,7 +2262,7 @@
                     </div>
                 </div>
                 <div
-                    class="flex items-center gap-4 p-3 bg-[#111119] rounded-lg border border-[#313145] hover:border-purple-500 transition-colors">
+                    class="flex items-center gap-4 p-3 bg-[var(--ui-bg)] rounded-lg border border-[var(--ui-line)] hover:border-purple-500 transition-colors">
                     <div class="text-3xl w-12 text-center drop-shadow-md">🏵️</div>
                     <div>
                         <div class="text-sm font-bold text-white uppercase tracking-widest">Avanzado</div>
@@ -2249,7 +2270,7 @@
                     </div>
                 </div>
                 <div
-                    class="flex items-center gap-4 p-3 bg-[#111119] rounded-lg border border-[#313145] hover:border-red-500 transition-colors">
+                    class="flex items-center gap-4 p-3 bg-[var(--ui-bg)] rounded-lg border border-[var(--ui-line)] hover:border-red-500 transition-colors">
                     <div class="text-3xl w-12 text-center drop-shadow-md">🔥</div>
                     <div>
                         <div class="text-sm font-bold text-white uppercase tracking-widest">Pro</div>
@@ -2257,7 +2278,7 @@
                     </div>
                 </div>
                 <div
-                    class="flex items-center gap-4 p-3 bg-[#111119] rounded-lg border border-[#313145] hover:border-cyan-400 transition-colors">
+                    class="flex items-center gap-4 p-3 bg-[var(--ui-bg)] rounded-lg border border-[var(--ui-line)] hover:border-cyan-400 transition-colors">
                     <div class="text-3xl w-12 text-center drop-shadow-md">💎</div>
                     <div>
                         <div class="text-sm font-bold text-white uppercase tracking-widest">Maestro</div>
@@ -2265,7 +2286,7 @@
                     </div>
                 </div>
                 <div
-                    class="flex items-center gap-4 p-3 bg-[#111119] rounded-lg border border border-yellow-600 hover:border-yellow-400 transition-colors">
+                    class="flex items-center gap-4 p-3 bg-[var(--ui-bg)] rounded-lg border border border-yellow-600 hover:border-yellow-400 transition-colors">
                     <div class="text-3xl w-12 text-center drop-shadow-md">👑</div>
                     <div>
                         <div class="text-sm font-bold text-yellow-500 uppercase tracking-widest text-shadow">Leyenda
@@ -2373,7 +2394,7 @@
     <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-auth-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>
     <script src="https://cdn.socket.io/4.7.4/socket.io.min.js"></script>
-    <script src="app.js?v=20261218-7"></script>
+    <script src="app.js?v=20261218-8"></script>
 
     
 </body>

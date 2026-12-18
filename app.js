@@ -1764,7 +1764,7 @@ window.showSubpage = function (id) {
                 const dateStr = `${d.getDate()}/${d.getMonth() + 1} ${d.getHours().toString().padStart(2, '0')}:${d.getMinutes().toString().padStart(2, '0')}`;
 
                 historyContainer.innerHTML += `
-                    <div class="flex items-center justify-between p-3 bg-[#111119] rounded-lg border border-[#313145]">
+                    <div class="flex items-center justify-between p-3 bg-[var(--ui-bg)] rounded-lg border border-[var(--ui-line)]">
                         <div class="flex items-center gap-4">
                             <div class="font-bold ${resultClass} text-xs w-20">${resultText}</div>
                             <div class="text-white font-gaming text-sm">${match.myGoals} - ${match.oppGoals}</div>
@@ -1772,7 +1772,7 @@ window.showSubpage = function (id) {
                         </div>
                         <div class="text-right flex flex-col items-end">
                             <div class="font-bold text-sm ${pointsClass}">${pointsSign}${match.pointsChange} PTS</div>
-                            <div class="text-[10px] text-slate-500">${dateStr}</div>
+                            <div class="text-[12px] text-slate-500">${dateStr}</div>
                         </div>
                     </div>
                 `;
@@ -2088,7 +2088,7 @@ function bindPvpMatchEvents(pvpSocket) {
         if (!list) return;
         const filtered = pvpMatchState.events.filter(e => filter === 'home' ? e.side === 'home' : e.side === 'away');
         if (filtered.length === 0) {
-            list.innerHTML = '<div class="text-slate-600 text-[10px] text-center mt-4 italic">Sin eventos aún</div>';
+            list.innerHTML = '<div class="text-slate-500 text-[12px] text-center mt-4 italic">Sin eventos aún</div>';
             return;
         }
         list.innerHTML = filtered.map(e => `
@@ -2203,11 +2203,11 @@ function bindPvpMatchEvents(pvpSocket) {
         pvpOpponentBadge = oppBadge;
 
         if (pvpSide === 'home') {
-            document.getElementById('pvp-home-shield').innerHTML = getBadgeHTML(data.homeName, myBadge.shape, myBadge.c1, myBadge.c2, 'w-8 h-10 text-[8px]', myBadge.pattern);
-            document.getElementById('pvp-away-shield').innerHTML = getBadgeHTML(data.awayName, oppBadge.shape, oppBadge.c1, oppBadge.c2, 'w-8 h-10 text-[8px]', oppBadge.pattern);
+            document.getElementById('pvp-home-shield').innerHTML = getBadgeHTML(data.homeName, myBadge.shape, myBadge.c1, myBadge.c2, 'w-8 h-10 text-[12px]', myBadge.pattern);
+            document.getElementById('pvp-away-shield').innerHTML = getBadgeHTML(data.awayName, oppBadge.shape, oppBadge.c1, oppBadge.c2, 'w-8 h-10 text-[12px]', oppBadge.pattern);
         } else {
-            document.getElementById('pvp-home-shield').innerHTML = getBadgeHTML(data.homeName, oppBadge.shape, oppBadge.c1, oppBadge.c2, 'w-8 h-10 text-[8px]', oppBadge.pattern);
-            document.getElementById('pvp-away-shield').innerHTML = getBadgeHTML(data.awayName, myBadge.shape, myBadge.c1, myBadge.c2, 'w-8 h-10 text-[8px]', myBadge.pattern);
+            document.getElementById('pvp-home-shield').innerHTML = getBadgeHTML(data.homeName, oppBadge.shape, oppBadge.c1, oppBadge.c2, 'w-8 h-10 text-[12px]', oppBadge.pattern);
+            document.getElementById('pvp-away-shield').innerHTML = getBadgeHTML(data.awayName, myBadge.shape, myBadge.c1, myBadge.c2, 'w-8 h-10 text-[12px]', myBadge.pattern);
         }
 
         // Render formation panels — use real opponent roster if available from server
@@ -2242,7 +2242,7 @@ function bindPvpMatchEvents(pvpSocket) {
         pvpAnimatePitchTokens();
 
         const dugNarr = document.getElementById('pvp-fm-dugout-narrative');
-        if (dugNarr) dugNarr.innerHTML = '<div class="text-blue-400 text-[10px]">Conectado. Esperando inicio...</div>';
+        if (dugNarr) dugNarr.innerHTML = '<div class="text-blue-400 text-[12px]">Conectado. Esperando inicio...</div>';
 
         pvpUpdateMatchStatsUI(pvpMatchState.stats);
     });
@@ -2253,7 +2253,7 @@ function bindPvpMatchEvents(pvpSocket) {
         logDiv.innerHTML += `<div class='text-blue-400 font-bold'>${data.message}</div>`;
         logDiv.scrollTop = logDiv.scrollHeight;
         const dugNarr = document.getElementById('pvp-fm-dugout-narrative');
-        if (dugNarr) dugNarr.innerHTML = '<div class="text-blue-400 text-[10px]">Partido en curso...</div>';
+        if (dugNarr) dugNarr.innerHTML = '<div class="text-blue-400 text-[12px]">Partido en curso...</div>';
     });
 
     // ---- TICK DEL PARTIDO ----
@@ -2324,7 +2324,7 @@ function bindPvpMatchEvents(pvpSocket) {
         pvpMatchState.events.push({ min: 45, icon: '⏱', text: 'Descanso', side: 'home' });
         pvpRenderMatchEvents('home');
         const dugNarr = document.getElementById('pvp-fm-dugout-narrative');
-        if (dugNarr) dugNarr.innerHTML = '<div class="text-yellow-400 text-[10px] font-bold">Medio tiempo — elige tus acciones en el dugout.</div>';
+        if (dugNarr) dugNarr.innerHTML = '<div class="text-yellow-400 text-[12px] font-bold">Medio tiempo — elige tus acciones en el dugout.</div>';
     });
 
     pvpSocket.on('halftime_response', (data) => {
@@ -2354,7 +2354,7 @@ function bindPvpMatchEvents(pvpSocket) {
         logDiv.innerHTML += `<div class="mt-4"><strong class="text-white">${data.message}</strong></div>`;
         logDiv.scrollTop = logDiv.scrollHeight;
         const dugNarr = document.getElementById('pvp-fm-dugout-narrative');
-        if (dugNarr) dugNarr.innerHTML = '<div class="text-blue-400 text-[10px]">Segunda parte en juego...</div>';
+        if (dugNarr) dugNarr.innerHTML = '<div class="text-blue-400 text-[12px]">Segunda parte en juego...</div>';
         pvpAnimatePitchTokens();
     });
 
@@ -2366,7 +2366,7 @@ function bindPvpMatchEvents(pvpSocket) {
         document.getElementById('pvp-halftime-actions').classList.add('hidden');
 
         const logDiv = document.getElementById('pvp-match-narrative');
-        logDiv.innerHTML += `<div class="mt-4 text-white font-bold uppercase border-t border-[#313145] pt-2">${data.walkover ? 'El rival ha abandonado el partido.' : 'Fin del tiempo reglamentario.'}</div>`;
+        logDiv.innerHTML += `<div class="mt-4 text-white font-bold uppercase border-t border-[var(--ui-line)] pt-2">${data.walkover ? 'El rival ha abandonado el partido.' : 'Fin del tiempo reglamentario.'}</div>`;
         logDiv.scrollTop = logDiv.scrollHeight;
 
         const rewards = data.yourRewards;
@@ -2380,7 +2380,7 @@ function bindPvpMatchEvents(pvpSocket) {
         document.getElementById('pvp-rewards-text').innerHTML = `+€${(rewards.coins / 1000000).toFixed(1)}M | +${rewards.pts} PTS | REP: ${rewards.rep > 0 ? '+' : ''}${rewards.rep}`;
 
         const dugNarr = document.getElementById('pvp-fm-dugout-narrative');
-        if (dugNarr) dugNarr.innerHTML = '<div class="text-amber-400 text-[10px] font-bold">Partido finalizado.</div>';
+        if (dugNarr) dugNarr.innerHTML = '<div class="text-amber-400 text-[12px] font-bold">Partido finalizado.</div>';
 
         pvpMatchFinished = true;
 
@@ -2480,7 +2480,7 @@ window.pvpFmEvtTab = function (team) {
     if (!list) return;
     const filtered = (window._pvpEvents || []).filter(e => team === 'home' ? e.side === 'home' : e.side === 'away');
     if (filtered.length === 0) {
-        list.innerHTML = '<div class="text-slate-600 text-[10px] text-center mt-4 italic">Sin eventos aún</div>';
+        list.innerHTML = '<div class="text-slate-500 text-[12px] text-center mt-4 italic">Sin eventos aún</div>';
         return;
     }
     list.innerHTML = filtered.map(e => `
@@ -2512,7 +2512,7 @@ window.pvpHalftimeAction = function (action) {
         btn.onclick = null;
     });
     const dugNarr = document.getElementById('pvp-fm-dugout-narrative');
-    if (dugNarr) dugNarr.innerHTML = '<div class="text-green-400 text-[10px]">Charla completada. Pulsa "JUGAR 2ª PARTE" para continuar.</div>';
+    if (dugNarr) dugNarr.innerHTML = '<div class="text-green-400 text-[12px]">Charla completada. Pulsa "JUGAR 2ª PARTE" para continuar.</div>';
 }
 
 window.pvpGoToTactics = function () {
@@ -2576,6 +2576,28 @@ window.exitPvpMatch = function () {
 /* =========================================================================
    UI GLOBAL, TABS Y BUZÓN
    ========================================================================= */
+// Marca en la barra inferior la sección abierta. Lo que no está en la barra se marca como "Más".
+function updateBottomNav(tabId) {
+    const group = { dash: 'dash', tactics: 'tactics', squad: 'tactics', market: 'market' }[tabId] || 'more';
+    document.querySelectorAll('[data-bottom-tab]').forEach(b => {
+        if (b.dataset.bottomTab === group) b.setAttribute('aria-current', 'page');
+        else b.removeAttribute('aria-current');
+    });
+}
+
+// En el móvil la música se pliega en un botón para no tapar el juego
+window.toggleMusicBar = function () {
+    document.getElementById('now-playing-bar').classList.toggle('is-open');
+}
+
+// Foto que no existe: se cambia por una silueta (los errores de carga no suben, por eso "true")
+document.addEventListener('error', (e) => {
+    const img = e.target;
+    if (img.tagName !== 'IMG' || !img.classList.contains('rounded-full')) return;
+    img.classList.add('no-photo');
+    img.src = 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==';
+}, true);
+
 window.switchTab = function (tabId) {
     document.querySelectorAll('.fm-tab').forEach(t => { t.classList.remove('active'); t.style.display = 'none'; });
     document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
@@ -2585,8 +2607,9 @@ window.switchTab = function (tabId) {
 
     const targetBtn = document.getElementById('nav-' + tabId);
     if (targetBtn) targetBtn.classList.add('active');
+    updateBottomNav(tabId);
 
-    const titles = { 'dash': 'Inicio', 'squad': 'Plantilla', 'tactics': 'Tácticas', 'train': 'Entrenamientos', 'talk': 'Vestuario', 'league': 'Clasificación', 'season': 'Resultados Temporada', 'market': 'Mercado de Fichajes', 'sobres': 'Sobres de Jugadores', 'bet': 'Apuestas', 'comp': 'Competición' };
+    const titles = { 'dash': 'Inicio', 'squad': 'Plantilla', 'tactics': 'Tácticas', 'train': 'Entrenamientos', 'talk': 'Vestuario', 'league': 'Clasificación', 'season': 'Resultados Temporada', 'market': 'Mercado de Fichajes', 'sobres': 'Sobres de Jugadores', 'bet': 'Apuestas', 'comp': 'Competición', 'tournaments': 'Torneos' };
     const pTitle = document.getElementById('page-title');
     if (pTitle) pTitle.textContent = titles[tabId] || 'Panel';
 
@@ -2633,13 +2656,13 @@ function renderInbox() {
         const opacity = mail.read ? 'opacity-60' : 'opacity-100';
         const dot = mail.read ? '' : '<span class="w-2 h-2 rounded-full bg-blue-500 inline-block mr-2"></span>';
         return `
-        <div class="bg-[#111119] p-3 rounded border border-[#313145] cursor-pointer hover:border-slate-500 transition mb-2" data-mail-id="${mail.id}">
+        <div class="bg-[var(--ui-bg)] p-3 rounded border border-[var(--ui-line)] cursor-pointer hover:border-slate-500 transition mb-2" data-mail-id="${mail.id}">
             <div class="flex justify-between items-baseline mb-1">
-                <span class="text-[10px] font-bold text-blue-400">${mail.sender}</span>
-                <span class="text-[9px] text-slate-500">${mail.date}</span>
+                <span class="text-[12px] font-bold text-blue-400">${mail.sender}</span>
+                <span class="text-[12px] text-slate-500">${mail.date}</span>
             </div>
             <h4 class="text-xs font-bold text-white truncate">${dot}${mail.subject}</h4>
-            <p class="text-[10px] text-slate-400 mt-1 line-clamp-2">${mail.body}</p>
+            <p class="text-[12px] text-slate-400 mt-1 line-clamp-2">${mail.body}</p>
         </div>`;
     });
     list.innerHTML = messagesHTML.join('');
@@ -2664,7 +2687,7 @@ function getTeamOvr() {
     return Math.round(sum / xi.length);
 }
 
-function getBadgeHTML(name, shape, c1, c2, extraClass = "w-8 h-10 text-[10px]", pattern, icon) {
+function getBadgeHTML(name, shape, c1, c2, extraClass = "w-8 h-10 text-[12px]", pattern, icon) {
     let n = name ? name.substring(0, 3).toUpperCase() : "FM";
     let sh = shape || "shape-shield";
     let col1 = c1 || "#1e293b";
@@ -2762,7 +2785,7 @@ function updateUI() {
                 state.competitive.history.slice(0, 5).forEach(match => {
                     let resultClass = match.result === 'win' ? 'text-green-500' : (match.result === 'loss' ? 'text-red-500' : 'text-gray-400');
                     histContainer.innerHTML += `
-                        <div class="flex justify-between items-center w-full p-2 bg-[#0b1628] rounded border border-[#313145]">
+                        <div class="flex justify-between items-center w-full p-2 bg-[var(--ui-bg)] rounded border border-[var(--ui-line)]">
                             <span class="${resultClass} font-bold w-12 text-left">${match.result === 'win' ? 'V' : (match.result === 'loss' ? 'D' : 'E')}</span>
                             <span class="flex-1 text-white">${escapeHTML(match.opponentName || 'Rival')}</span>
                             <span class="text-yellow-400 font-mono w-16 text-right">${match.pointsChange > 0 ? '+' : ''}${match.pointsChange}</span>
@@ -2838,7 +2861,7 @@ window.renderSeasonTab = function () {
         let hClass = res.hG > res.aG ? "text-green-400 font-bold" : "text-white";
         let aClass = res.aG > res.hG ? "text-green-400 font-bold" : "text-white";
         let isMyMatch = res.home === state.team.name || res.away === state.team.name;
-        let borderClass = isMyMatch ? "border-blue-500 bg-[#1e293b]" : "border-[#313145] bg-[#111119]";
+        let borderClass = isMyMatch ? "border-blue-500 bg-[var(--ui-card)]" : "border-[var(--ui-line)] bg-[var(--ui-bg)]";
 
         list.innerHTML += `
         <div class="p-3 rounded border ${borderClass} flex justify-between items-center text-xs shadow-lg mb-2">
@@ -2874,15 +2897,15 @@ window.renderBetTab = function () {
             let resultIcon = bet.result === 'exact' ? '✅ EXACTO' : bet.result === 'winner' ? '✅ GANADOR' : '❌ FALLO';
             let resultColor = bet.result === 'fail' ? 'red' : 'green';
             listBets.innerHTML += `
-            <div class="bg-[#111119] border border-slate-600/50 p-3 rounded flex justify-between items-center opacity-80">
+            <div class="bg-[var(--ui-bg)] border border-slate-600/50 p-3 rounded flex justify-between items-center opacity-80">
                 <div>
-                    <div class="text-[10px] text-${resultColor}-400 font-bold mb-1 uppercase">${resultIcon}</div>
+                    <div class="text-[12px] text-${resultColor}-400 font-bold mb-1 uppercase">${resultIcon}</div>
                     <div class="text-xs text-white">${bet.home} vs ${bet.away}</div>
-                    <div class="text-[10px] text-slate-400 mt-1">Pronóstico: <span class="text-white font-bold bg-slate-800 px-2 py-0.5 rounded">${bet.hG} - ${bet.aG}</span> | Real: <span class="text-white font-bold">${bet.realHG}-${bet.realAG}</span></div>
+                    <div class="text-[12px] text-slate-400 mt-1">Pronóstico: <span class="text-white font-bold bg-slate-800 px-2 py-0.5 rounded">${bet.hG} - ${bet.aG}</span> | Real: <span class="text-white font-bold">${bet.realHG}-${bet.realAG}</span></div>
                 </div>
                 <div class="text-right">
                     <div class="text-lg font-mono font-bold text-${bet.result === 'fail' ? 'red' : 'green'}-400">${bet.result === 'fail' ? '-' : '+'}${bet.winnings || bet.amount}</div>
-                    <div class="text-[9px] text-slate-500 uppercase">${currText}</div>
+                    <div class="text-[12px] text-slate-500 uppercase">${currText}</div>
                 </div>
             </div>`;
         });
@@ -2899,16 +2922,16 @@ window.renderBetTab = function () {
     state.activeBets.forEach(bet => {
         let currText = bet.currency === 'coins' ? '€ Club' : 'Premium';
         listBets.innerHTML = `
-        <div class="bg-[#111119] border border-yellow-500/50 p-3 rounded flex justify-between items-center">
+        <div class="bg-[var(--ui-bg)] border border-yellow-500/50 p-3 rounded flex justify-between items-center">
             <div>
-                <div class="text-[10px] text-yellow-400 font-bold mb-1 uppercase">⏳ Boleto en Curso</div>
+                <div class="text-[12px] text-yellow-400 font-bold mb-1 uppercase">⏳ Boleto en Curso</div>
                 <div class="text-xs text-white">${bet.home} vs ${bet.away}</div>
-                <div class="text-[10px] text-slate-400 mt-1">Pronóstico: <span class="text-white font-bold bg-slate-800 px-2 py-0.5 rounded">${bet.hG} - ${bet.aG}</span></div>
+                <div class="text-[12px] text-slate-400 mt-1">Pronóstico: <span class="text-white font-bold bg-slate-800 px-2 py-0.5 rounded">${bet.hG} - ${bet.aG}</span></div>
             </div>
             <div class="text-right">
-                <div class="text-[9px] font-bold text-slate-300 uppercase">Inversión</div>
+                <div class="text-[12px] font-bold text-slate-300 uppercase">Inversión</div>
                 <div class="text-lg font-mono font-bold text-${bet.currency === 'coins' ? 'green' : 'yellow'}-400">${bet.amount}</div>
-                <div class="text-[9px] text-slate-500 uppercase">${currText}</div>
+                <div class="text-[12px] text-slate-500 uppercase">${currText}</div>
             </div>
         </div>` + listBets.innerHTML;
     });
@@ -2950,7 +2973,7 @@ function renderLeague() {
     sorted.forEach((t, i) => {
         const isUserClass = t.isUser ? 'user-row' : '';
         const badgeObj = t.isUser ? state.team : (t.badge || AI_TEAMS[0]);
-        const miniBadge = getBadgeHTML(t.name, badgeObj.shape, badgeObj.c1, badgeObj.c2, "w-6 h-8 text-[8px] mx-auto border border-white/10", badgeObj.pattern, badgeObj.icon);
+        const miniBadge = getBadgeHTML(t.name, badgeObj.shape, badgeObj.c1, badgeObj.c2, "w-6 h-8 text-[12px] mx-auto border border-white/10", badgeObj.pattern, badgeObj.icon);
 
         tbody.innerHTML += `
         <tr class="${isUserClass}">
@@ -3110,7 +3133,7 @@ window.showInjuries = function () {
         listEl.innerHTML = '<div class="text-center text-slate-400 py-6 text-sm">No hay jugadores en la enfermería. ¡Plantilla sana! 🍏</div>';
     } else {
         listEl.innerHTML = injured.map(p => `
-            <div class="flex justify-between items-center bg-[#1c1c28] p-3 rounded border border-red-900/50">
+            <div class="flex justify-between items-center bg-[var(--ui-card)] p-3 rounded border border-red-900/50">
                 <div class="flex items-center gap-3">
                     <img loading="lazy" decoding="async" src="${p.img}" class="w-8 h-8 rounded-full border border-red-500">
                     <div>
@@ -3120,7 +3143,7 @@ window.showInjuries = function () {
                 </div>
                 <div class="text-right">
                     <p class="text-red-500 font-bold text-lg leading-none mb-1">🤕 ${p.injuryMatches}</p>
-                    <p class="text-[9px] text-slate-400 uppercase tracking-widest leading-none">Partidos de Baja</p>
+                    <p class="text-[12px] text-slate-400 uppercase tracking-widest leading-none">Partidos de Baja</p>
                 </div>
             </div>`).join('');
     }
@@ -3156,7 +3179,7 @@ function renderSquad() {
         <tr>
             <td class="text-center" title="${p.pos === 'POR' ? 'Portero' : p.pos === 'DEF' ? 'Defensa' : p.pos === 'MED' ? 'Mediocampista' : 'Delantero'}"><span class="pos-badge ${pClass}">${p.pos}</span></td>
             <td class="font-bold text-white" title="${escapeHTML(p.name)}"><div class="flex items-center gap-2"><img loading="lazy" decoding="async" src="${p.img}" class="hidden sm:block w-6 h-6 rounded-full border border-slate-600">${nameDisplay}</div></td>
-            <td class="font-bold text-[10px] text-center" title="Condición Física: ${con}%">${conDisplay}</td>
+            <td class="font-bold text-[12px] text-center" title="Condición Física: ${con}%">${conDisplay}</td>
             <td title="Moral: ${p.morale}%">
                 <div class="w-full h-1.5 bg-slate-700 rounded overflow-hidden"><div class="h-full" style="width:${p.morale}%; background:${moralColor};"></div></div>
             </td>
@@ -3330,11 +3353,11 @@ function renderTactics() {
             let injuryBadge = '';
             if (player.injuryMatches && player.injuryMatches > 0) {
                 conColor = '#ef4444';
-                injuryBadge = `<div class="absolute -top-1 -right-1 bg-red-600 rounded-full text-[10px] w-4 h-4 flex items-center justify-center">🤕</div>`;
+                injuryBadge = `<div class="absolute -top-1 -right-1 bg-red-600 rounded-full text-[12px] w-4 h-4 flex items-center justify-center">🤕</div>`;
             }
             innerHTML = `
                 <div class="pitch-ovr-tag">${player.ovr}</div>
-                <div class="pitch-shirt relative" style="background-image:url(${player.img}); border-color: ${conColor}" draggable="true" ondragstart="dragStart(event, ${player.id}, ${index})" ondragend="dragEnd(event)">${injuryBadge}</div>
+                <div class="pitch-shirt relative" style="background-image:url(${player.img}), var(--ui-no-photo); border-color: ${conColor}" draggable="true" ondragstart="dragStart(event, ${player.id}, ${index})" ondragend="dragEnd(event)">${injuryBadge}</div>
                 <div class="pitch-name">${player.name.split(' ').pop()}</div>
             `;
         } else {
@@ -3359,13 +3382,13 @@ function renderTactics() {
         return `
         <div class="bench-player" data-pid="${p.id}" draggable="true" ondragstart="dragStart(event, ${p.id}, null)" ondragend="dragEnd(event)">
             <div class="flex items-center gap-2">
-                <img loading="lazy" decoding="async" src="${p.img}" class="w-6 h-6 rounded-full object-cover border border-[#313145]">
-                <span class="pos-badge ${pClass} text-[8px] w-auto px-1">${p.pos}</span>
-                <span class="text-white text-[10px] font-bold truncate max-w-[80px] block">${nameDisplay}</span>
+                <img loading="lazy" decoding="async" src="${p.img}" class="w-6 h-6 rounded-full object-cover border border-[var(--ui-line)]">
+                <span class="pos-badge ${pClass} text-[12px] w-auto px-1">${p.pos}</span>
+                <span class="text-white text-[12px] font-bold truncate max-w-[80px] block">${nameDisplay}</span>
             </div>
             <div class="flex items-center gap-2">
-                <span class="text-[9px] text-slate-400">${conDisplay}</span>
-                <span class="text-yellow-400 font-bold bg-[#111119] px-1.5 py-0.5 rounded text-[10px] border border-[#313145]">${p.ovr}</span>
+                <span class="text-[12px] text-slate-400">${conDisplay}</span>
+                <span class="text-yellow-400 font-bold bg-[var(--ui-bg)] px-1.5 py-0.5 rounded text-[12px] border border-[var(--ui-line)]">${p.ovr}</span>
             </div>
         </div>`;
     });
@@ -3617,8 +3640,8 @@ window.filterMarket = function (pos) {
             const canBuyBasic = canRep && state.economy.coins >= p.priceBasic;
             const canBuyPrem = state.economy.premium >= p.pricePrem;
             
-            const btnBasicClass = canBuyBasic ? 'btn-action px-2 py-1 text-[9px]' : 'bg-slate-700 text-slate-400 font-bold border border-slate-600 rounded px-2 py-1 text-[9px]';
-            const btnPremClass = canBuyPrem ? 'btn-buy premium px-2 py-1 text-[9px]' : 'bg-slate-700 text-slate-400 font-bold border border-slate-600 rounded px-2 py-1 text-[9px]';
+            const btnBasicClass = canBuyBasic ? 'btn-action px-2 py-1 text-[12px]' : 'bg-slate-700 text-slate-400 font-bold border border-slate-600 rounded px-2 py-1 text-[12px]';
+            const btnPremClass = canBuyPrem ? 'btn-buy premium px-2 py-1 text-[12px]' : 'bg-slate-700 text-slate-400 font-bold border border-slate-600 rounded px-2 py-1 text-[12px]';
             
             return `
             <tr class="market-player-row">
@@ -3806,7 +3829,7 @@ function renderCart() {
 
     const amountText = selectedPack ? selectedPack.amount.toLocaleString() : '0';
     listEl.innerHTML = selectedPack
-        ? `<div class="bg-[#132a4a] p-3 rounded border border-yellow-500/30 text-sm text-yellow-400 font-mono font-bold">${amountText} Monedas</div>`
+        ? `<div class="bg-[var(--ui-card)] p-3 rounded border border-yellow-500/30 text-sm text-yellow-400 font-mono font-bold">${amountText} Monedas</div>`
         : '<div class="text-sky-500 text-xs text-center italic">Ningún paquete seleccionado</div>';
     totalEl.textContent = amountText;
 
@@ -3866,7 +3889,7 @@ function renderFormationPanel(containerId, players, teamColor) {
         const div = document.createElement('div');
         div.className = 'fm-formation-player';
         div.innerHTML = `
-            <div class="fm-formation-shirt" style="background-image:url('${p.img || ''}');background-color:${teamColor || '#1e293b'}">
+            <div class="fm-formation-shirt" style="background-image:${p.img ? `url('${p.img}'), ` : ''}var(--ui-no-photo);background-color:${teamColor || '#1e293b'}">
                 <span class="fm-formation-ovr">${ovr}</span>
             </div>
             <div class="fm-formation-info">
@@ -3919,7 +3942,7 @@ function renderMatchEvents(filter) {
     if (!list) return;
     const filtered = matchState.events.filter(e => filter === 'home' ? e.side === 'home' : e.side === 'away');
     if (filtered.length === 0) {
-        list.innerHTML = '<div class="text-slate-600 text-[10px] text-center mt-4 italic">Sin eventos aún</div>';
+        list.innerHTML = '<div class="text-slate-500 text-[12px] text-center mt-4 italic">Sin eventos aún</div>';
         return;
     }
     list.innerHTML = filtered.map(e => `
@@ -4360,8 +4383,8 @@ function launchMatch() {
     const hTeam = isHome ? state.team : currentOpponent.badge;
     const aTeam = isHome ? currentOpponent.badge : state.team;
 
-    document.getElementById('sim-home-shield').innerHTML = getBadgeHTML(homeName, hTeam.shape, hTeam.c1, hTeam.c2, "w-8 h-10 text-[8px]", hTeam.pattern);
-    document.getElementById('sim-away-shield').innerHTML = getBadgeHTML(awayName, aTeam.shape, aTeam.c1, aTeam.c2, "w-8 h-10 text-[8px]", aTeam.pattern);
+    document.getElementById('sim-home-shield').innerHTML = getBadgeHTML(homeName, hTeam.shape, hTeam.c1, hTeam.c2, "w-8 h-10 text-[12px]", hTeam.pattern);
+    document.getElementById('sim-away-shield').innerHTML = getBadgeHTML(awayName, aTeam.shape, aTeam.c1, aTeam.c2, "w-8 h-10 text-[12px]", aTeam.pattern);
 
     const myOvr = getTeamOvr();
 
@@ -4593,7 +4616,7 @@ function runMatchLoop(targetMinute) {
             updateMatchStatsUI();
             renderMatchEvents('home');
             const dugNarr = document.getElementById('fm-dugout-narrative');
-            if (dugNarr) dugNarr.innerHTML = '<div class="text-yellow-400 text-[10px] font-bold">Descanso: Tiempo para ajustes.</div>';
+            if (dugNarr) dugNarr.innerHTML = '<div class="text-yellow-400 text-[12px] font-bold">Descanso: Tiempo para ajustes.</div>';
             return;
         }
 
@@ -4953,7 +4976,7 @@ window.matchTalk = function (type) {
 
     // Dugout update
     const dugNarr = document.getElementById('fm-dugout-narrative');
-    if (dugNarr) dugNarr.innerHTML = '<div class="text-green-400 text-[10px]">Charla completada. Pulsa "JUGAR 2ª PARTE" para continuar.</div>';
+    if (dugNarr) dugNarr.innerHTML = '<div class="text-green-400 text-[12px]">Charla completada. Pulsa "JUGAR 2ª PARTE" para continuar.</div>';
 }
 
 window.goToTacticsFromMatch = function () {
@@ -4993,7 +5016,7 @@ window.resumeMatch = function () {
 
     // Dugout update
     const dugNarr = document.getElementById('fm-dugout-narrative');
-    if (dugNarr) dugNarr.innerHTML = '<div class="text-blue-400 text-[10px]">Segunda parte en juego...</div>';
+    if (dugNarr) dugNarr.innerHTML = '<div class="text-blue-400 text-[12px]">Segunda parte en juego...</div>';
 
     // Re-render formations in case of lineup changes
     const xi = getStartingXI();
@@ -5021,11 +5044,11 @@ function finishMatch(mG, oG) {
     document.getElementById('match-post').classList.remove('hidden');
 
     const logDiv = document.getElementById('match-narrative');
-    logDiv.innerHTML += `<div class="mt-4 text-white font-bold uppercase border-t border-[#313145] pt-2">${formatMatchMinute(matchState.min)} — Final del partido.</div>`;
+    logDiv.innerHTML += `<div class="mt-4 text-white font-bold uppercase border-t border-[var(--ui-line)] pt-2">${formatMatchMinute(matchState.min)} — Final del partido.</div>`;
 
     // Dugout update
     const dugNarr = document.getElementById('fm-dugout-narrative');
-    if (dugNarr) dugNarr.innerHTML = '<div class="text-amber-400 text-[10px] font-bold">Partido finalizado.</div>';
+    if (dugNarr) dugNarr.innerHTML = '<div class="text-amber-400 text-[12px] font-bold">Partido finalizado.</div>';
     logDiv.scrollTop = logDiv.scrollHeight;
 
     let ptsEarned = 0; let coins = 0; let rep = 0;
@@ -5122,7 +5145,7 @@ function finishMatch(mG, oG) {
     saveState();
 
     document.getElementById('match-coins').textContent = `+€${(coins / 1000000).toFixed(1)}M`;
-    document.getElementById('match-pts').innerHTML = `+${ptsEarned} PTS<br><span class="text-[10px] ${rep > 0 ? 'text-blue-400' : 'text-red-400'}">REP: ${rep > 0 ? '+' : ''}${rep}</span>`;
+    document.getElementById('match-pts').innerHTML = `+${ptsEarned} PTS<br><span class="text-[12px] ${rep > 0 ? 'text-blue-400' : 'text-red-400'}">REP: ${rep > 0 ? '+' : ''}${rep}</span>`;
 }
 
 window.endMatchAndReturn = function () {
@@ -5289,7 +5312,7 @@ window.showLegalModal = function (type) {
             <p>Usamos sobre todo el almacenamiento del navegador, que funciona de forma parecida a las cookies. No usamos cookies de publicidad ni de análisis propias.</p>
             <p><strong>Servicios externos:</strong> la web carga recursos de otros servicios (por ejemplo, Google y las webs donde están las fotos), que reciben datos técnicos como tu dirección IP. Si eliges una canción de YouTube, su reproductor puede guardar datos en tu navegador.</p>
             <p><strong>Control:</strong> puedes borrar estos datos desde la configuración de tu navegador. Tendrás que volver a iniciar sesión, pero tu partida seguirá guardada en tu cuenta.</p>
-            <p class="text-slate-500 text-[10px] mt-4">Última actualización: Diciembre 2026</p>`;
+            <p class="text-slate-500 text-[12px] mt-4">Última actualización: Diciembre 2026</p>`;
     } else if (type === 'aviso') {
         title.textContent = 'Aviso Legal';
         body.innerHTML = `
@@ -5298,7 +5321,7 @@ window.showLegalModal = function (type) {
             <p><strong>Propiedad Intelectual:</strong> El código y el diseño pertenecen al equipo de desarrollo. La música, las fotografías, los nombres de jugadores y las marcas pertenecen a sus respectivos dueños. Este proyecto no está afiliado a ellos.</p>
             <p><strong>Limitación de Responsabilidad:</strong> El uso de la aplicación se realiza bajo la exclusiva responsabilidad del usuario. No nos hacemos responsables de interrupciones del servicio o pérdida de datos.</p>
             <p><strong>Datos Personales:</strong> Guardamos en Firebase (Google) tu nombre de usuario y los datos de tu partida. Firebase gestiona la contraseña: nosotros no podemos verla. Tu nombre de mánager, tu club y tus resultados pueden verlos otros jugadores.</p>
-            <p class="text-slate-500 text-[10px] mt-4">Última actualización: Diciembre 2026</p>`;
+            <p class="text-slate-500 text-[12px] mt-4">Última actualización: Diciembre 2026</p>`;
     } else if (type === 'creditos') {
         title.textContent = 'Créditos';
         const link = (url, text) => `<a href="${url}" target="_blank" rel="noopener noreferrer" class="text-sky-300 underline">${text}</a>`;
@@ -6345,7 +6368,7 @@ window.searchFriends = async function () {
     const originalText = btn.innerHTML;
     btn.innerHTML = '<span class="animate-pulse">BUSCANDO...</span>';
     btn.disabled = true;
-    resultsContainer.innerHTML = '<div class="text-[10px] text-slate-400 text-center italic py-2">Buscando mánager...</div>';
+    resultsContainer.innerHTML = '<div class="text-[12px] text-slate-400 text-center italic py-2">Buscando mánager...</div>';
     resultsContainer.classList.remove('hidden');
 
     try {
@@ -6362,14 +6385,14 @@ window.searchFriends = async function () {
         });
 
         if (!targetUser) {
-            resultsContainer.innerHTML = '<div class="text-[10px] text-red-400 p-2 text-center">Código no encontrado. Revisa si está bien escrito.</div>';
+            resultsContainer.innerHTML = '<div class="text-[12px] text-red-400 p-2 text-center">Código no encontrado. Revisa si está bien escrito.</div>';
         } else {
             const isFriend = (state.friends || []).some(f => f.uid === targetUser.id);
             if (isFriend) {
-                resultsContainer.innerHTML = `<div class="text-[10px] text-green-400 p-2 text-center">Ya eres amigo de ${escapeHTML(targetUser.username)}.</div>`;
+                resultsContainer.innerHTML = `<div class="text-[12px] text-green-400 p-2 text-center">Ya eres amigo de ${escapeHTML(targetUser.username)}.</div>`;
             } else {
                 await sendFriendRequest(targetUser.id, targetUser.username);
-                resultsContainer.innerHTML = `<div class="text-[10px] text-blue-400 p-2 text-center">¡Solicitud enviada a ${escapeHTML(targetUser.username)}!</div>`;
+                resultsContainer.innerHTML = `<div class="text-[12px] text-blue-400 p-2 text-center">¡Solicitud enviada a ${escapeHTML(targetUser.username)}!</div>`;
                 searchInput.value = '';
             }
         }
@@ -6387,7 +6410,7 @@ const _searchFriends_OLD = async function () {
         // Obtenemos todos los usuarios (en apps enormes de producci�n esto ser�a una Cloud Function o Algolia, pero aqu� es suficiente)
         const snapshot = await db.collection('users').get();
         if (snapshot.empty) {
-            resultsContainer.innerHTML = '<div class="text-[10px] text-red-400 p-2 text-center">No hay usuarios registrados.</div>';
+            resultsContainer.innerHTML = '<div class="text-[12px] text-red-400 p-2 text-center">No hay usuarios registrados.</div>';
             return;
         }
 
@@ -6403,7 +6426,7 @@ const _searchFriends_OLD = async function () {
         });
 
         if (matches.length === 0) {
-            resultsContainer.innerHTML = '<div class="text-[10px] text-slate-400 p-2 text-center">No se encontr� a nadie con ese nombre.</div>';
+            resultsContainer.innerHTML = '<div class="text-[12px] text-slate-400 p-2 text-center">No se encontr� a nadie con ese nombre.</div>';
         } else {
             // Render results
             // Solo mostramos hasta 5 para no saturar la UI
@@ -6413,18 +6436,18 @@ const _searchFriends_OLD = async function () {
                 
                 let actionBtnHTML = '';
                 if (isFriend) {
-                    actionBtnHTML = '<span class="text-[9px] text-green-400 font-bold tracking-widest">AMIGOS</span>';
+                    actionBtnHTML = '<span class="text-[12px] text-green-400 font-bold tracking-widest">AMIGOS</span>';
                 } else if (hasSentReq) {
-                    actionBtnHTML = '<span class="text-[9px] text-yellow-500 font-bold tracking-widest">PENDIENTE</span>';
+                    actionBtnHTML = '<span class="text-[12px] text-yellow-500 font-bold tracking-widest">PENDIENTE</span>';
                 } else {
-                    actionBtnHTML = `<button onclick="sendFriendRequest('${targetUser.id}', '${targetUser.username}')" class="bg-blue-600 hover:bg-blue-500 text-white text-[9px] px-2 py-1 rounded tracking-widest shadow-md transition">A�ADIR</button>`;
+                    actionBtnHTML = `<button onclick="sendFriendRequest('${targetUser.id}', '${targetUser.username}')" class="bg-blue-600 hover:bg-blue-500 text-white text-[12px] px-2 py-1 rounded tracking-widest shadow-md transition">A�ADIR</button>`;
                 }
 
                 resultsContainer.innerHTML += `
-                    <div class="flex items-center justify-between p-2 rounded bg-[#161622] border border-[#313145] shadow hover:border-blue-500/50 transition">
+                    <div class="flex items-center justify-between p-2 rounded bg-[var(--ui-card)] border border-[var(--ui-line)] shadow hover:border-blue-500/50 transition">
                         <div class="flex items-center gap-2 overflow-hidden">
-                            <div class="w-6 h-6 rounded-full bg-slate-800 flex items-center justify-center text-[10px] uppercase font-bold text-slate-400">${targetUser.username.substring(0,2)}</div>
-                            <span class="text-[11px] font-bold text-white truncate">${targetUser.username}</span>
+                            <div class="w-6 h-6 rounded-full bg-slate-800 flex items-center justify-center text-[12px] uppercase font-bold text-slate-400">${targetUser.username.substring(0,2)}</div>
+                            <span class="text-[13px] font-bold text-white truncate">${targetUser.username}</span>
                         </div>
                         <div id="req-action-${targetUser.id}">
                             ${actionBtnHTML}
@@ -6433,12 +6456,12 @@ const _searchFriends_OLD = async function () {
                 `;
             });
             if (matches.length > 5) {
-                resultsContainer.innerHTML += `<div class="text-[9px] text-slate-500 text-center italic pt-1">+ ${matches.length - 5} resultados m�s ocultos. S� m�s espec�fico.</div>`;
+                resultsContainer.innerHTML += `<div class="text-[12px] text-slate-500 text-center italic pt-1">+ ${matches.length - 5} resultados m�s ocultos. S� m�s espec�fico.</div>`;
             }
         }
     } catch (err) {
         console.error("Error buscando usuarios:", err);
-        resultsContainer.innerHTML = '<div class="text-[10px] text-red-500 p-2 text-center">Error de conexi�n.</div>';
+        resultsContainer.innerHTML = '<div class="text-[12px] text-red-500 p-2 text-center">Error de conexi�n.</div>';
     } finally {
         btn.innerHTML = originalText;
         btn.disabled = false;
@@ -6450,7 +6473,7 @@ window.sendFriendRequest = async function (targetId, targetUsername) {
     
     const actionContainer = document.getElementById(`req-action-${targetId}`);
     if (actionContainer) {
-        actionContainer.innerHTML = '<span class="text-[9px] text-yellow-500 font-bold tracking-widest animate-pulse">ENVIANDO...</span>';
+        actionContainer.innerHTML = '<span class="text-[12px] text-yellow-500 font-bold tracking-widest animate-pulse">ENVIANDO...</span>';
     }
 
     try {
@@ -6460,11 +6483,11 @@ window.sendFriendRequest = async function (targetId, targetUsername) {
         });
         
         showAlert(`Solicitud de amistad enviada a ${targetUsername}.`);
-        if (actionContainer) actionContainer.innerHTML = '<span class="text-[9px] text-yellow-500 font-bold tracking-widest">PENDIENTE</span>';
+        if (actionContainer) actionContainer.innerHTML = '<span class="text-[12px] text-yellow-500 font-bold tracking-widest">PENDIENTE</span>';
     } catch (err) {
         console.error("Error enviando solicitud:", err);
         showAlert("Error al enviar solicitud.");
-        if (actionContainer) actionContainer.innerHTML = '<span class="text-[9px] text-red-500 font-bold">ERROR</span>';
+        if (actionContainer) actionContainer.innerHTML = '<span class="text-[12px] text-red-500 font-bold">ERROR</span>';
     }
 }
 
@@ -6570,22 +6593,22 @@ function renderFriendsTab() {
     if (reqList) {
         reqList.innerHTML = '';
         if (!state.friendRequests || state.friendRequests.length === 0) {
-            reqList.innerHTML = '<div class="text-[10px] text-slate-500 italic text-center mt-4">No tienes solicitudes pendientes.</div>';
+            reqList.innerHTML = '<div class="text-[12px] text-slate-500 italic text-center mt-4">No tienes solicitudes pendientes.</div>';
         } else {
             state.friendRequests.forEach(req => {
                 const div = document.createElement('div');
-                div.className = 'flex items-center justify-between p-3 rounded-xl bg-[#161622] border border-[#313145] hover:border-[#4d4d6e] transition shadow-md';
+                div.className = 'flex items-center justify-between p-3 rounded-xl bg-[var(--ui-card)] border border-[var(--ui-line)] hover:border-[var(--ui-line)] transition shadow-md';
                 div.innerHTML = `
                     <div class="flex items-center gap-3 overflow-hidden">
                         <div class="w-8 h-8 rounded-full bg-yellow-500/20 flex items-center justify-center text-yellow-400 font-bold uppercase text-xs border border-yellow-500/50">${escapeHTML(req.username.substring(0,2))}</div>
                         <div class="flex flex-col truncate">
                             <span class="text-xs font-bold text-white truncate">${escapeHTML(req.username)}</span>
-                            <span class="text-[9px] text-slate-400 truncate">Solicita tu amistad</span>
+                            <span class="text-[12px] text-slate-400 truncate">Solicita tu amistad</span>
                         </div>
                     </div>
                     <div class="flex gap-2 shrink-0">
-                        <button data-uid="${escapeHTML(req.uid)}" data-name="${escapeHTML(req.username)}" onclick="acceptFriendRequest(this.dataset.uid, this.dataset.name)" class="bg-green-600/20 hover:bg-green-500 text-green-400 hover:text-white border border-green-600 px-3 py-1 rounded text-[10px] font-bold tracking-widest transition" title="Aceptar"><svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path></svg> </button>
-                        <button data-uid="${escapeHTML(req.uid)}" onclick="rejectFriendRequest(this.dataset.uid)" class="bg-red-600/20 hover:bg-red-500 text-red-400 hover:text-white border border-red-600 px-3 py-1 rounded text-[10px] font-bold tracking-widest transition" title="Rechazar"><svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg></button>
+                        <button data-uid="${escapeHTML(req.uid)}" data-name="${escapeHTML(req.username)}" onclick="acceptFriendRequest(this.dataset.uid, this.dataset.name)" class="bg-green-600/20 hover:bg-green-500 text-green-400 hover:text-white border border-green-600 px-3 py-1 rounded text-[12px] font-bold tracking-widest transition" title="Aceptar"><svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path></svg> </button>
+                        <button data-uid="${escapeHTML(req.uid)}" onclick="rejectFriendRequest(this.dataset.uid)" class="bg-red-600/20 hover:bg-red-500 text-red-400 hover:text-white border border-red-600 px-3 py-1 rounded text-[12px] font-bold tracking-widest transition" title="Rechazar"><svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg></button>
                     </div>
                 `;
                 reqList.appendChild(div);
@@ -6599,25 +6622,25 @@ function renderFriendsTab() {
     if (friendList) {
         friendList.innerHTML = '';
         if (!state.friends || state.friends.length === 0) {
-            friendList.innerHTML = '<div class="text-[11px] text-slate-500 italic text-center mt-10">Añade amigos buscando su nombre de mánager.</div>';
+            friendList.innerHTML = '<div class="text-[13px] text-slate-500 italic text-center mt-10">Añade amigos buscando su nombre de mánager.</div>';
         } else {
             state.friends.forEach(f => {
                 const div = document.createElement('div');
-                div.className = 'flex items-center justify-between p-3 rounded-xl bg-[#161622] border border-[#313145] shadow-lg group hover:border-[#4d4d6e] transition';
+                div.className = 'flex items-center justify-between p-3 rounded-xl bg-[var(--ui-card)] border border-[var(--ui-line)] shadow-lg group hover:border-[var(--ui-line)] transition';
                 div.innerHTML = `
                     <div class="flex items-center gap-3 overflow-hidden shrink-0">
                         <div class="relative">
                             <div class="w-10 h-10 rounded-full bg-blue-600/20 flex items-center justify-center text-blue-400 font-bold text-sm uppercase border border-blue-500/50 shadow-[0_0_15px_rgba(59,130,246,0.2)]">${escapeHTML(f.username.substring(0,2))}</div>
-                            <div class="absolute bottom-0 right-0 w-3 h-3 bg-green-500 border-2 border-[#161622] rounded-full"></div>
+                            <div class="absolute bottom-0 right-0 w-3 h-3 bg-green-500 border-2 border-[var(--ui-line)] rounded-full"></div>
                         </div>
                         <div class="flex flex-col truncate w-32 md:w-48">
                             <span class="text-sm font-bold text-white truncate">${escapeHTML(f.username)}</span>
-                            <span class="text-[10px] text-blue-400 font-medium tracking-widest truncate">AÑADIDO RECIENTEMENTE</span>
+                            <span class="text-[12px] text-blue-400 font-medium tracking-widest truncate">AÑADIDO RECIENTEMENTE</span>
                         </div>
                     </div>
                     <div class="flex gap-2 shrink-0">
-                        <button data-uid="${escapeHTML(f.uid)}" data-name="${escapeHTML(f.username)}" onclick="removeFriend(this.dataset.uid, this.dataset.name)" class="opacity-0 group-hover:opacity-100 btn-action py-1 px-3 text-[9px] bg-red-600 hover:bg-red-500 tracking-widest transition" title="Eliminar amigo">X</button>
-                        <button data-uid="${escapeHTML(f.uid)}" onclick="inviteFriend1v1(this.dataset.uid)" class="btn-action py-1 px-4 text-[10px] tracking-widest shadow-[0_0_15px_rgba(59,130,246,0.3)] hover:shadow-[0_0_20px_rgba(59,130,246,0.6)] flex items-center gap-2 border border-blue-500/50"><span>⚽</span> INVITAR</button>
+                        <button data-uid="${escapeHTML(f.uid)}" data-name="${escapeHTML(f.username)}" onclick="removeFriend(this.dataset.uid, this.dataset.name)" class="opacity-0 group-hover:opacity-100 btn-action py-1 px-3 text-[12px] bg-red-600 hover:bg-red-500 tracking-widest transition" title="Eliminar amigo">X</button>
+                        <button data-uid="${escapeHTML(f.uid)}" onclick="inviteFriend1v1(this.dataset.uid)" class="btn-action py-1 px-4 text-[12px] tracking-widest shadow-[0_0_15px_rgba(59,130,246,0.3)] hover:shadow-[0_0_20px_rgba(59,130,246,0.6)] flex items-center gap-2 border border-blue-500/50"><span>⚽</span> INVITAR</button>
                     </div>
                 `;
                 friendList.appendChild(div);
@@ -6779,8 +6802,8 @@ function getTournamentActions(t) {
     const uid = auth.currentUser.uid;
     const isCreator = t.creatorUid === uid;
     const joined = (t.participants || []).includes(uid);
-    const button = (action, text, color) => `<button type="button" data-tournament-action="${action}" data-tournament-id="${escapeHTML(t.id)}" class="${color} px-2 py-1 rounded text-[10px] text-white font-bold transition flex-1">${text}</button>`;
-    const label = (text, color) => `<div class="text-[10px] ${color} font-bold uppercase text-center border-2 rounded p-1 flex-1">${text}</div>`;
+    const button = (action, text, color) => `<button type="button" data-tournament-action="${action}" data-tournament-id="${escapeHTML(t.id)}" class="${color} px-2 py-1 rounded text-[12px] text-white font-bold transition flex-1">${text}</button>`;
+    const label = (text, color) => `<div class="text-[12px] ${color} font-bold uppercase text-center border-2 rounded p-1 flex-1">${text}</div>`;
     const red = 'bg-red-600 hover:bg-red-500', green = 'bg-green-600 hover:bg-green-500', blue = 'bg-blue-600 hover:bg-blue-500';
 
     // Torneos creados antes de guardar entrada y bote: solo se pueden borrar
@@ -6824,10 +6847,10 @@ window.renderTournamentsList = function () {
         const fee = Number(t.entryFee) || 0;
         const poolClass = pool > 0 ? (t.currency === 'premium' ? 'text-yellow-400' : 'text-green-400') : 'text-slate-500';
         return `
-        <tr class="hover:bg-[#1c1c28] transition border-b border-[#313145]">
+        <tr class="hover:bg-[var(--ui-card)] transition border-b border-[var(--ui-line)]">
             <td class="pl-4 py-3 text-xs font-bold text-white uppercase tracking-widest">
                 <div>${escapeHTML(t.name)}</div>
-                <div class="text-[9px] text-slate-400 normal-case mt-0.5" style="letter-spacing: 0;">Formato: ${escapeHTML(t.format) || '-'} | Cambios: ${escapeHTML(t.subsLimit) || '-'} | Entrada: ${fee > 0 ? formatTournamentMoney(fee, t.currency) : 'Gratis'}</div>
+                <div class="text-[12px] text-slate-400 normal-case mt-0.5" style="letter-spacing: 0;">Formato: ${escapeHTML(t.format) || '-'} | Cambios: ${escapeHTML(t.subsLimit) || '-'} | Entrada: ${fee > 0 ? formatTournamentMoney(fee, t.currency) : 'Gratis'}</div>
             </td>
             <td class="text-center text-xs font-mono font-bold ${poolClass}">${pool > 0 ? formatTournamentMoney(pool, t.currency) : '-'}</td>
             <td class="text-center text-xs text-sky-400 font-bold">${escapeHTML(t.creatorName)}</td>
@@ -7249,7 +7272,7 @@ window.renderCompLeaderboard = function () {
 
             tbody.innerHTML = users.map((u, index) => {
                 const isMe = auth.currentUser && u.id === auth.currentUser.uid;
-                const rowClass = isMe ? 'bg-purple-900/40 font-bold border-l-4 border-purple-500 shadow-inner' : 'hover:bg-[#1c1c28] border-b border-[#313145]';
+                const rowClass = isMe ? 'bg-purple-900/40 font-bold border-l-4 border-purple-500 shadow-inner' : 'hover:bg-[var(--ui-card)] border-b border-[var(--ui-line)]';
                 const nameColor = isMe ? 'text-purple-400' : 'text-slate-200';
                 
                 const comp = u.competitive || { points: 0, rank: 'Novato I' };
@@ -7263,7 +7286,7 @@ window.renderCompLeaderboard = function () {
                 return `
                 <tr class="transition ${rowClass}">
                     <td class="text-center py-3 font-gaming ${posClass}">${index + 1}</td>
-                    <td class="text-left pl-2 ${nameColor} tracking-widest text-[10px] uppercase">${u.auth ? u.auth.user : 'Desconocido'}</td>
+                    <td class="text-left pl-2 ${nameColor} tracking-widest text-[12px] uppercase">${u.auth ? u.auth.user : 'Desconocido'}</td>
                     <td class="text-center text-sm" title="${comp.rank}">${icon}</td>
                     <td class="text-right pr-2 text-yellow-400 font-mono font-bold">${comp.points}</td>
                 </tr>
