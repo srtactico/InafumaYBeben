@@ -807,6 +807,19 @@ h4 {
     margin-top: 4px;
 }
 
+/* Aviso de que todo es ficticio */
+.simulation-notice {
+    margin: 12px 0 16px;
+    padding: 10px 12px;
+    border: 1px solid rgba(250, 204, 21, 0.45);
+    border-radius: 8px;
+    background: rgba(250, 204, 21, 0.1);
+    color: #fde68a;
+    font-size: 12px;
+    line-height: 1.5;
+    text-align: center;
+}
+
 /* Login Logo Grande */
 .login-logo-big {
     max-width: 400px;

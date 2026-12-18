@@ -10,7 +10,7 @@
         href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Orbitron:wght@700;900&display=swap"
         rel="stylesheet">
     <script src="https://cdn.tailwindcss.com"></script>
-    <link rel="stylesheet" href="styles.css">
+    <link rel="stylesheet" href="styles.css?v=20261218-2">
 </head>
 
 <body class="bg-[#0b1628] text-sky-50 flex flex-col h-screen overflow-hidden">
@@ -64,37 +64,10 @@
         <div
             class="glass-panel p-6 md:p-10 rounded-xl max-w-md w-full text-center border-t-4 border-blue-500 shadow-2xl">
             <h2 class="text-2xl font-gaming text-blue-400 mb-4 uppercase tracking-widest">Aviso de Cookies</h2>
-            <p class="text-slate-300 mb-6 text-sm leading-relaxed">Este simulador requiere uso de almacenamiento local
-                para guardar tus avances, plantillas y economía de forma persistente.</p>
+            <p class="text-slate-300 mb-6 text-sm leading-relaxed">Este simulador usa el almacenamiento de tu navegador
+                para mantener tu sesión y recordar tus preferencias. Tu partida se guarda en tu cuenta.</p>
             <button class="w-full btn-action py-4 rounded font-bold tracking-widest" onclick="acceptCookies()">CARGAR
                 SISTEMA</button>
-        </div>
-    </div>
-
-    <!-- Modal Verificación +18 y Términos y Condiciones -->
-    <div id="modal-age-verify"
-        class="fixed inset-0 bg-black/95 z-[9995] hidden flex items-center justify-center backdrop-blur-md p-3">
-        <div
-            class="glass-panel p-6 md:p-10 rounded-xl max-w-md w-full text-center border-t-4 border-red-500 shadow-2xl">
-            <h2 class="text-2xl font-gaming text-red-400 mb-4 uppercase tracking-widest">Verificación de Edad</h2>
-            <p class="text-slate-300 mb-6 text-sm leading-relaxed">Este juego contiene apuestas simuladas. Debes ser
-                mayor de 18 años para acceder.</p>
-            <div class="flex items-center justify-center gap-3 mb-4">
-                <input type="checkbox" id="age-confirm-check" class="w-5 h-5 cursor-pointer accent-red-500">
-                <label for="age-confirm-check" class="text-slate-300 text-xs font-bold uppercase">Confirmo que soy mayor
-                    de 18 años</label>
-            </div>
-            <div class="flex items-center justify-center gap-3 mb-6">
-                <input type="checkbox" id="terms-confirm-check" class="w-5 h-5 cursor-pointer accent-blue-500">
-                <label for="terms-confirm-check" class="text-slate-300 text-xs">
-                    Acepto los <a href="#" class="text-blue-400 underline hover:text-blue-300 font-bold"
-                        onclick="event.preventDefault(); document.getElementById('modal-terms').classList.remove('hidden');">Terminos
-                        y Condiciones</a>
-                </label>
-            </div>
-            <button id="age-verify-btn"
-                class="w-full btn-action py-4 rounded font-bold tracking-widest opacity-50 cursor-not-allowed" disabled
-                onclick="confirmAgeVerify()">ACCEDER AL JUEGO</button>
         </div>
     </div>
 
@@ -116,19 +89,21 @@
                 <p>Inafuma & Beben es un simulador de gestion futbolistica con fines de entretenimiento. No involucra
                     dinero real ni apuestas reales. Todas las monedas y transacciones son virtuales y no tienen valor
                     monetario.</p>
-                <p class="font-bold text-white uppercase">3. Requisitos de Edad</p>
-                <p>El usuario debe ser mayor de 18 anos para acceder al servicio. El sistema contiene mecanicas de
-                    apuestas simuladas que requieren esta restriccion de edad.</p>
+                <p class="font-bold text-white uppercase">3. Apuestas simuladas</p>
+                <p>El juego incluye apuestas simuladas y sobres con cartas al azar. Solo usan monedas ficticias: no se
+                    puede ingresar, ganar ni retirar dinero real. Si eres menor de edad, consulta antes con tu madre,
+                    padre o tutor.</p>
                 <p class="font-bold text-white uppercase">4. Datos y Almacenamiento</p>
-                <p>Los datos del juego se almacenan localmente en tu navegador mediante LocalStorage. No recopilamos
-                    datos personales ni los enviamos a servidores externos. La perdida de datos por limpieza de cache es
-                    responsabilidad del usuario.</p>
+                <p>Tu cuenta y tu partida (nombre de usuario, club, plantilla, monedas y estadísticas) se guardan en
+                    Firebase, un servicio de Google. Tu nombre de mánager, tu club y tus resultados pueden aparecer en
+                    clasificaciones, torneos y partidos con otros jugadores. Tu navegador guarda algunas preferencias,
+                    como la música o la última pestaña abierta.</p>
                 <p class="font-bold text-white uppercase">5. Propiedad Intelectual</p>
-                <p>Todo el contenido del juego, incluyendo diseno, codigo y mecanicas es propiedad de los creadores de
-                    Inafuma & Beben. Queda prohibida la reproduccion sin autorizacion.</p>
+                <p>El código y el diseño del juego pertenecen a los creadores de Inafuma & Beben. La música, las
+                    fotografías, los nombres de jugadores y las marcas pertenecen a sus respectivos dueños.</p>
                 <p class="font-bold text-white uppercase">6. Compras Virtuales</p>
-                <p>Las monedas premium son una moneda virtual dentro del juego. No tienen valor fuera del simulador y no
-                    son reembolsables. Los metodos de pago simulados son parte de la experiencia de juego.</p>
+                <p>Las monedas premium son ficticias y se consiguen gratis. No tienen valor fuera del juego, no se pueden
+                    cambiar por dinero y nunca te pediremos datos de pago.</p>
                 <p class="font-bold text-white uppercase">7. Limitacion de Responsabilidad</p>
                 <p>El servicio se proporciona "tal cual". No garantizamos disponibilidad ininterrumpida ni la
                     conservacion permanente de los datos de juego.</p>
@@ -194,8 +169,9 @@
         <div class="relative z-10 glass-panel p-6 md:p-10 rounded-2xl max-w-md w-full mx-3 md:mx-auto shadow-[0_0_50px_rgba(250,204,21,0.15)] border-t-4 border-yellow-400"
             style="max-height:90vh;overflow-y:auto;pointer-events:auto;">
             <img loading="lazy" src="images/logo2.png" alt="Inafuma & Beben" class="login-logo-big">
-            <p class="text-center text-sky-300 mb-8 text-xs font-mono uppercase tracking-widest">Football Manager Engine
+            <p class="text-center text-sky-300 mb-4 text-xs font-mono uppercase tracking-widest">Football Manager Engine
             </p>
+            <p class="simulation-notice" role="note"><strong>Simulación: sin dinero real.</strong> Incluye apuestas y compras simuladas con monedas ficticias.</p>
 
             <div class="flex mb-6 border-b border-sky-800">
                 <button type="button" id="tab-login" onclick="toggleAuth('login')"
@@ -1374,10 +1350,10 @@
                     <div id="bet-grid" class="max-w-5xl mx-auto grid grid-cols-1 md:grid-cols-2 gap-8">
                         <div class="glass-panel p-8 border-t-4 border-yellow-500">
                             <div class="text-center mb-6 border-b border-[#313145] pb-4">
-                                <h2 class="text-2xl font-gaming text-yellow-400 uppercase tracking-widest">Sporting Bet
-                                </h2>
+                                <h2 class="text-2xl font-gaming text-yellow-400 uppercase tracking-widest">Apuestas Simuladas</h2>
                                 <p class="text-xs text-slate-400 mt-2">Acierta Ganador = x1.5 | Acierta Resultado = x2.0
                                 </p>
+                                <p class="simulation-notice" role="note"><strong>Simulación: sin dinero real.</strong> Solo se usan monedas ficticias del juego.</p>
                             </div>
 
                             <div class="space-y-5">
@@ -1420,14 +1396,14 @@
                                 <div class="flex gap-4">
                                     <div class="flex-1">
                                         <label
-                                            class="text-[10px] uppercase font-bold text-slate-400 mb-2 block">Inversión
+                                            class="text-[10px] uppercase font-bold text-slate-400 mb-2 block">Cantidad
                                             (Mín. 10)</label>
                                         <input type="number" id="bet-amount" class="input-fm font-mono" value="100"
                                             min="10">
                                     </div>
                                     <div class="flex-1">
-                                        <label class="text-[10px] uppercase font-bold text-slate-400 mb-2 block">Método
-                                            de Pago</label>
+                                        <label class="text-[10px] uppercase font-bold text-slate-400 mb-2 block">Moneda
+                                            del juego</label>
                                         <select id="bet-currency" class="input-fm text-xs cursor-pointer">
                                             <option value="coins">Dinero del Club (€)</option>
                                             <option value="premium">Moneda Premium (◈)</option>
@@ -1460,6 +1436,7 @@
                                     Globales</h2>
                                 <p class="text-xs text-slate-400 uppercase tracking-widest">Compite y demuestra tu nivel
                                     en torneos públicos o privados</p>
+                                <p class="simulation-notice" role="note"><strong>Simulación: sin dinero real.</strong> Las entradas y los botes usan monedas ficticias.</p>
                             </div>
                             <button onclick="openCreateTournamentModal()"
                                 class="btn-action px-6 py-2 text-xs font-bold uppercase shadow-lg bg-purple-600 hover:bg-purple-500">Crear
@@ -1805,13 +1782,13 @@
                     <h3 class="text-xs text-blue-400 font-bold uppercase mb-4 tracking-widest">Información Legal</h3>
                     <div
                         class="text-xs text-slate-400 space-y-3 font-mono bg-[#111119] p-6 rounded border border-[#313145]">
-                        <p class="cursor-pointer hover:text-white transition"
+                        <button type="button" class="block w-full text-left cursor-pointer hover:text-white transition"
                             onclick="document.getElementById('modal-terms').classList.remove('hidden')">» Términos y
-                            Condiciones</p>
-                        <p class="cursor-pointer hover:text-white transition" onclick="showLegalModal('cookies')">»
-                            Política de Cookies</p>
-                        <p class="cursor-pointer hover:text-white transition" onclick="showLegalModal('aviso')">» Aviso
-                            Legal</p>
+                            Condiciones</button>
+                        <button type="button" class="block w-full text-left cursor-pointer hover:text-white transition"
+                            onclick="showLegalModal('cookies')">» Política de Cookies</button>
+                        <button type="button" class="block w-full text-left cursor-pointer hover:text-white transition"
+                            onclick="showLegalModal('aviso')">» Aviso Legal</button>
                         <div class="border-t border-[#313145] pt-3 mt-3 text-slate-500">Versión: Build 10.0.1 Stable
                             Release</div>
                     </div>
@@ -1929,6 +1906,7 @@
                 class="absolute top-4 right-6 text-slate-500 hover:text-white font-bold text-2xl transition">&times;</button>
             <h2 class="text-2xl font-gaming text-purple-400 mb-2 uppercase tracking-widest">Crear Torneo</h2>
             <p class="text-slate-400 mb-6 text-xs uppercase tracking-widest">Configura tu torneo global</p>
+            <p class="simulation-notice" role="note"><strong>Simulación: sin dinero real.</strong> La entrada se paga con monedas ficticias.</p>
             <form id="create-tournament-form" class="space-y-4 text-left">
                 <div>
                     <label class="text-[10px] uppercase font-bold text-slate-400 block mb-1">Nombre del Torneo</label>
@@ -1952,7 +1930,7 @@
                 </div>
                 <div class="flex gap-2">
                     <div class="w-2/3">
-                        <label class="text-[10px] uppercase font-bold text-slate-400 block mb-1">Apuesta de Entrada</label>
+                        <label class="text-[10px] uppercase font-bold text-slate-400 block mb-1">Entrada (monedas ficticias)</label>
                         <input type="number" id="tournament-entry-fee" class="input-fm text-xs w-full" min="0" value="0" placeholder="0 = Gratis">
                     </div>
                     <div class="w-1/3">
@@ -2068,47 +2046,48 @@
             <button
                 class="absolute top-4 right-6 text-slate-500 hover:text-white font-bold text-2xl cursor-pointer transition"
                 onclick="closeStore()">&times;</button>
-            <h2 class="text-xl font-gaming text-yellow-400 mb-2 uppercase tracking-widest">Tienda Premium</h2>
+            <h2 class="text-xl font-gaming text-yellow-400 mb-2 uppercase tracking-widest">Tienda Simulada</h2>
+            <p class="simulation-notice" role="note"><strong>Simulación: sin dinero real.</strong> Las monedas son ficticias y gratuitas. Nunca te pediremos datos de pago.</p>
             <p class="text-[10px] text-sky-300 uppercase tracking-widest mb-6">Selecciona un paquete de monedas</p>
 
             <!-- Packs de monedas (solo 1 a la vez) -->
             <div class="grid grid-cols-2 md:grid-cols-3 gap-2 md:gap-3 mb-4 md:mb-6" id="store-packs">
-                <button onclick="selectPack(500, 0.99)" class="store-pack" data-pack="500">
+                <button onclick="selectPack(500)" class="store-pack" data-pack="500">
                     <div class="text-2xl font-bold font-mono text-yellow-400">500</div>
                     <div class="text-[9px] text-sky-300 uppercase mt-1">Basico</div>
-                    <div class="pack-price">0,99 €</div>
+                    <div class="pack-price">Gratis</div>
                 </button>
-                <button onclick="selectPack(2000, 3.99)" class="store-pack" data-pack="2000">
+                <button onclick="selectPack(2000)" class="store-pack" data-pack="2000">
                     <div class="text-2xl font-bold font-mono text-yellow-400">2.000</div>
                     <div class="text-[9px] text-sky-300 uppercase mt-1">Estandar</div>
-                    <div class="pack-price">3,99 €</div>
+                    <div class="pack-price">Gratis</div>
                 </button>
-                <button onclick="selectPack(5000, 7.99)" class="store-pack" data-pack="5000">
+                <button onclick="selectPack(5000)" class="store-pack" data-pack="5000">
                     <div class="text-2xl font-bold font-mono text-yellow-400">5.000</div>
                     <div class="text-[9px] text-sky-300 uppercase mt-1">Premium</div>
-                    <div class="pack-price">7,99 €</div>
+                    <div class="pack-price">Gratis</div>
                 </button>
-                <button onclick="selectPack(10000, 14.99)" class="store-pack" data-pack="10000">
+                <button onclick="selectPack(10000)" class="store-pack" data-pack="10000">
                     <div class="text-2xl font-bold font-mono text-yellow-400">10.000</div>
                     <div class="text-[9px] text-yellow-500 uppercase mt-1 font-bold">VIP</div>
-                    <div class="pack-price">14,99 €</div>
+                    <div class="pack-price">Gratis</div>
                 </button>
-                <button onclick="selectPack(25000, 34.99)" class="store-pack" data-pack="25000">
+                <button onclick="selectPack(25000)" class="store-pack" data-pack="25000">
                     <div class="text-2xl font-bold font-mono text-yellow-400">25.000</div>
                     <div class="text-[9px] text-yellow-500 uppercase mt-1 font-bold">Elite</div>
-                    <div class="pack-price">34,99 €</div>
+                    <div class="pack-price">Gratis</div>
                 </button>
-                <button onclick="selectPack(50000, 59.99)" class="store-pack" data-pack="50000">
+                <button onclick="selectPack(50000)" class="store-pack" data-pack="50000">
                     <div class="text-2xl font-bold font-mono text-yellow-400">50.000</div>
                     <div class="text-[9px] text-yellow-500 uppercase mt-1 font-bold">Leyenda</div>
-                    <div class="pack-price">59,99 €</div>
+                    <div class="pack-price">Gratis</div>
                 </button>
             </div>
 
-            <!-- Resumen de compra -->
+            <!-- Paquete elegido -->
             <div class="bg-[#0b1628] border border-[#1e3a5f] rounded-lg p-4 mb-6">
                 <div class="flex justify-between items-center mb-3">
-                    <span class="text-xs font-bold text-sky-300 uppercase tracking-widest">Resumen de Compra</span>
+                    <span class="text-xs font-bold text-sky-300 uppercase tracking-widest">Paquete elegido</span>
                     <button onclick="clearCart()"
                         class="text-[9px] text-red-400 hover:text-red-300 uppercase font-bold cursor-pointer">Quitar</button>
                 </div>
@@ -2120,40 +2099,14 @@
                     <div class="text-right">
                         <span id="cart-total" class="text-xl font-bold font-mono text-yellow-400">0</span>
                         <span class="text-yellow-400 text-xs ml-1">monedas</span>
-                        <div id="cart-total-eur" class="text-green-400 font-bold text-sm font-mono">0,00 €</div>
                     </div>
                 </div>
             </div>
 
-            <!-- Metodo de pago -->
-            <div class="mb-6">
-                <label class="text-[10px] uppercase font-bold text-sky-300 mb-2 block tracking-widest">Metodo de
-                    Pago</label>
-                <select id="payment-method" class="input-fm text-xs cursor-pointer mb-3"
-                    onchange="onPaymentMethodChange()">
-                    <option value="">-- Selecciona un metodo --</option>
-                    <option value="visa">Visa</option>
-                    <option value="mastercard">Mastercard</option>
-                    <option value="paypal">PayPal</option>
-                    <option value="bizum">Bizum</option>
-                </select>
-                <div id="payment-card-form" class="hidden space-y-3">
-                    <input type="text" id="card-number" class="input-fm text-xs"
-                        placeholder="Número de tarjeta (16 dígitos)" maxlength="19" oninput="formatCardNumber(this)">
-                    <div class="flex gap-3">
-                        <input type="text" id="card-expiry" class="input-fm text-xs flex-1" placeholder="MM/AA"
-                            maxlength="5" oninput="formatCardExpiry(this)">
-                        <input type="text" id="card-cvv" class="input-fm text-xs w-24" placeholder="CVV" maxlength="3"
-                            oninput="this.value=this.value.replace(/[^0-9]/g,'').slice(0,3)">
-                    </div>
-                    <input type="text" id="card-name" class="input-fm text-xs" placeholder="Titular de la tarjeta">
-                </div>
-            </div>
-
-            <button id="btn-process-payment"
+            <button id="btn-claim-pack"
                 class="w-full btn-action py-4 rounded font-bold tracking-widest uppercase text-sm opacity-50 cursor-not-allowed"
                 style="background:linear-gradient(to right, #f59e0b, #facc15); color: #0b1628;" disabled
-                onclick="processPayment()">PROCESAR PAGO — <span id="btn-pay-amount">0,00 €</span></button>
+                onclick="claimSelectedPack()">CONSEGUIR GRATIS (SIMULADO)</button>
         </div>
     </div>
 
@@ -2389,7 +2342,7 @@
     <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-auth-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>
     <script src="https://cdn.socket.io/4.7.4/socket.io.min.js"></script>
-    <script src="app.js?v=1774258067185"></script>
+    <script src="app.js?v=20261218-2"></script>
 
     
 </body>

@@ -3586,32 +3586,17 @@ window.sellPlayer = function (id, sellValue) {
 window.buyIAP = function () { document.getElementById('modal-store').classList.remove('hidden'); renderCart(); }
 
 /* =========================================================================
-   CARRITO DE COMPRA Y METODO DE PAGO (1 PACK A LA VEZ CON PRECIOS EUR)
+   TIENDA SIMULADA (1 PAQUETE A LA VEZ, GRATIS Y SIN DINERO REAL)
    ========================================================================= */
-let selectedPack = null; // { amount: number, price: number } o null
+let selectedPack = null; // { amount: number } o null
 
-window.selectPack = function (amount, price) {
+window.selectPack = function (amount) {
     // Solo un paquete a la vez: si ya está seleccionado el mismo, deseleccionar
-    if (selectedPack && selectedPack.amount === amount) {
-        selectedPack = null;
-    } else {
-        selectedPack = { amount, price };
-    }
+    selectedPack = selectedPack && selectedPack.amount === amount ? null : { amount };
     renderCart();
-}
-
-window.addToCart = function (amount) {
-    // Legacy compat - mapear a selectPack
-    const priceMap = { 500: 0.99, 2000: 3.99, 5000: 7.99, 10000: 14.99, 25000: 34.99, 50000: 59.99 };
-    selectPack(amount, priceMap[amount] || 0.99);
 }
 
 window.clearCart = function () {
-    selectedPack = null;
-    renderCart();
-}
-
-window.removeFromCart = function () {
     selectedPack = null;
     renderCart();
 }
@@ -3656,109 +3641,37 @@ function showMatchPost(isHome, myMatch, hG, aG, hXG, aXG) {
 function renderCart() {
     const listEl = document.getElementById('cart-items-list');
     const totalEl = document.getElementById('cart-total');
-    const totalEurEl = document.getElementById('cart-total-eur');
-    const btnPayAmount = document.getElementById('btn-pay-amount');
-    if (!listEl || !totalEl) return;
+    const claimBtn = document.getElementById('btn-claim-pack');
+    if (!listEl || !totalEl || !claimBtn) return;
 
     // Actualizar selección visual de packs
     document.querySelectorAll('.store-pack').forEach(el => {
-        el.classList.remove('selected');
-        if (selectedPack && el.dataset.pack == selectedPack.amount) {
-            el.classList.add('selected');
-        }
+        el.classList.toggle('selected', selectedPack !== null && Number(el.dataset.pack) === selectedPack.amount);
     });
 
-    if (!selectedPack) {
-        listEl.innerHTML = '<div class="text-sky-500 text-xs text-center italic">Ningún paquete seleccionado</div>';
-        totalEl.textContent = '0';
-        if (totalEurEl) totalEurEl.textContent = '0,00 €';
-        if (btnPayAmount) btnPayAmount.textContent = '0,00 €';
-        updatePaymentButton();
-        return;
-    }
+    const amountText = selectedPack ? selectedPack.amount.toLocaleString() : '0';
+    listEl.innerHTML = selectedPack
+        ? `<div class="bg-[#132a4a] p-3 rounded border border-yellow-500/30 text-sm text-yellow-400 font-mono font-bold">${amountText} Monedas</div>`
+        : '<div class="text-sky-500 text-xs text-center italic">Ningún paquete seleccionado</div>';
+    totalEl.textContent = amountText;
 
-    const priceStr = selectedPack.price.toFixed(2).replace('.', ',');
-    listEl.innerHTML = `
-    <div class="flex justify-between items-center bg-[#132a4a] p-3 rounded border border-yellow-500/30">
-        <div>
-            <span class="text-sm text-yellow-400 font-mono font-bold">${selectedPack.amount.toLocaleString()} Monedas</span>
-        </div>
-        <div class="flex items-center gap-3">
-            <span class="text-green-400 font-bold text-sm font-mono">${priceStr} €</span>
-            <button onclick="removeFromCart()" class="text-red-400 hover:text-red-300 text-xs font-bold cursor-pointer px-2">âœ•</button>
-        </div>
-    </div>`;
-
-    totalEl.textContent = selectedPack.amount.toLocaleString();
-    if (totalEurEl) totalEurEl.textContent = priceStr + ' €';
-    if (btnPayAmount) btnPayAmount.textContent = priceStr + ' €';
-    updatePaymentButton();
-}
-
-function updatePaymentButton() {
-    const payBtn = document.getElementById('btn-process-payment');
-    const payMethod = document.getElementById('payment-method');
-    if (!payBtn || !payMethod) return;
-
-    const hasPack = selectedPack !== null;
-    const hasMethod = payMethod.value !== '';
-
-    if (hasPack && hasMethod) {
-        payBtn.disabled = false;
-        payBtn.classList.remove('opacity-50', 'cursor-not-allowed');
-    } else {
-        payBtn.disabled = true;
-        payBtn.classList.add('opacity-50', 'cursor-not-allowed');
-    }
+    claimBtn.disabled = !selectedPack;
+    claimBtn.classList.toggle('opacity-50', !selectedPack);
+    claimBtn.classList.toggle('cursor-not-allowed', !selectedPack);
 }
 
 window.closeStore = function () {
     document.getElementById('modal-store').classList.add('hidden');
-    selectedPack = null;
-    renderCart();
-    const payMethod = document.getElementById('payment-method');
-    if (payMethod) payMethod.value = '';
-    const cardForm = document.getElementById('payment-card-form');
-    if (cardForm) cardForm.classList.add('hidden');
+    clearCart();
 }
 
-window.processPayment = function () {
+window.claimSelectedPack = function () {
     if (!selectedPack) return showAlert("Selecciona un paquete de monedas.");
-    const payMethod = document.getElementById('payment-method');
-    if (!payMethod || payMethod.value === '') return showAlert("Selecciona un metodo de pago.");
-
-    // Validar datos de tarjeta si es visa/mastercard
-    if (payMethod.value === 'visa' || payMethod.value === 'mastercard') {
-        const cardNum = document.getElementById('card-number').value.replace(/\s/g, '').trim();
-        const cardExpiry = document.getElementById('card-expiry').value.trim();
-        const cardCvv = document.getElementById('card-cvv').value.trim();
-        const cardName = document.getElementById('card-name').value.trim();
-        if (!cardNum || !cardExpiry || !cardCvv || !cardName) {
-            return showAlert("Completa todos los datos de la tarjeta.");
-        }
-        if (cardNum.length !== 16 || !/^\d{16}$/.test(cardNum)) {
-            return showAlert("El número de tarjeta debe tener 16 dígitos.");
-        }
-        if (!/^(0[1-9]|1[0-2])\/\d{2}$/.test(cardExpiry)) {
-            return showAlert("El formato de caducidad debe ser MM/AA.");
-        }
-        if (!/^\d{3}$/.test(cardCvv)) {
-            return showAlert("El CVV debe tener 3 dígitos.");
-        }
-    }
-
     const amount = selectedPack.amount;
-    const priceStr = selectedPack.price.toFixed(2).replace('.', ',');
     state.economy.premium += amount;
-    selectedPack = null;
     saveState();
     closeStore();
-    showAlert(`Pago de ${priceStr} € procesado correctamente. +${amount.toLocaleString()} Monedas Premium añadidas.`);
-}
-
-window.confirmIAP = function () {
-    // Legacy - kept for compatibility
-    processPayment();
+    showAlert(`+${amount.toLocaleString()} Monedas Premium ficticias añadidas. No se ha cobrado nada.`);
 }
 
 /* =========================================================================
@@ -5186,31 +5099,6 @@ window.adjustBetGoal = function (inputId, delta) {
     input.value = val;
 }
 
-// Card number formatting (XXXX XXXX XXXX XXXX)
-window.formatCardNumber = function (el) {
-    let v = el.value.replace(/[^0-9]/g, '').slice(0, 16);
-    el.value = v.replace(/(\d{4})(?=\d)/g, '$1 ');
-}
-
-// Card expiry formatting (MM/AA)
-window.formatCardExpiry = function (el) {
-    let v = el.value.replace(/[^0-9]/g, '').slice(0, 4);
-    if (v.length >= 3) v = v.slice(0, 2) + '/' + v.slice(2);
-    el.value = v;
-}
-
-// Payment method change handler
-window.onPaymentMethodChange = function () {
-    const method = document.getElementById('payment-method').value;
-    const cardForm = document.getElementById('payment-card-form');
-    if (method === 'visa' || method === 'mastercard') {
-        cardForm.classList.remove('hidden');
-    } else {
-        cardForm.classList.add('hidden');
-    }
-    updatePaymentButton();
-}
-
 // Legal modal content
 window.showLegalModal = function (type) {
     const title = document.getElementById('legal-modal-title');
@@ -5220,23 +5108,24 @@ window.showLegalModal = function (type) {
         body.innerHTML = `
             <p><strong>¿Qué son las cookies?</strong></p>
             <p>Las cookies son pequeños archivos de texto que se almacenan en tu navegador cuando visitas un sitio web.</p>
-            <p><strong>Cookies que utilizamos:</strong></p>
+            <p><strong>Qué guardamos en tu navegador:</strong></p>
             <ul class="list-disc ml-5 space-y-1">
-                <li><strong>Cookies esenciales:</strong> Necesarias para el funcionamiento de la autenticación y guardado de partida.</li>
-                <li><strong>Cookies de rendimiento:</strong> Nos ayudan a entender cómo interactúas con la aplicación.</li>
-                <li><strong>Cookies de funcionalidad:</strong> Permiten recordar tus preferencias (volumen, idioma, tema).</li>
+                <li><strong>Sesión:</strong> Firebase guarda los datos necesarios para mantener tu sesión iniciada.</li>
+                <li><strong>Preferencias:</strong> que has aceptado este aviso, la última pestaña abierta, la canción que suena y el contador de suerte de los sobres.</li>
             </ul>
-            <p><strong>Control de cookies:</strong> Puedes gestionar las cookies desde la configuración de tu navegador. Si desactivas las cookies esenciales, es posible que algunas funcionalidades no estén disponibles.</p>
-            <p class="text-slate-500 text-[10px] mt-4">Última actualización: Marzo 2026</p>`;
+            <p>Usamos sobre todo el almacenamiento del navegador, que funciona de forma parecida a las cookies. No usamos cookies de publicidad ni de análisis propias.</p>
+            <p><strong>Servicios externos:</strong> la web carga recursos de otros servicios (por ejemplo, Google y las webs donde están las fotos), que reciben datos técnicos como tu dirección IP.</p>
+            <p><strong>Control:</strong> puedes borrar estos datos desde la configuración de tu navegador. Tendrás que volver a iniciar sesión, pero tu partida seguirá guardada en tu cuenta.</p>
+            <p class="text-slate-500 text-[10px] mt-4">Última actualización: Diciembre 2026</p>`;
     } else if (type === 'aviso') {
         title.textContent = 'Aviso Legal';
         body.innerHTML = `
-            <p><strong>Titular:</strong> Inafuma & Beben S.L. — Simulador de Gestión Deportiva.</p>
+            <p><strong>Titular:</strong> Inafuma & Beben, un proyecto de aprendizaje sobre gestión deportiva.</p>
             <p><strong>Objeto:</strong> Esta aplicación web es un simulador de gestión de club de fútbol con fines de entretenimiento. No involucra dinero real ni apuestas reales.</p>
-            <p><strong>Propiedad Intelectual:</strong> Todos los diseños, código y contenido multimedia de esta aplicación son propiedad del equipo de desarrollo.</p>
+            <p><strong>Propiedad Intelectual:</strong> El código y el diseño pertenecen al equipo de desarrollo. La música, las fotografías, los nombres de jugadores y las marcas pertenecen a sus respectivos dueños. Este proyecto no está afiliado a ellos.</p>
             <p><strong>Limitación de Responsabilidad:</strong> El uso de la aplicación se realiza bajo la exclusiva responsabilidad del usuario. No nos hacemos responsables de interrupciones del servicio o pérdida de datos.</p>
-            <p><strong>Datos Personales:</strong> Solo se recopilan datos estrictamente necesarios (nombre de usuario y contraseña cifrada) para la funcionalidad del juego a través de Firebase.</p>
-            <p class="text-slate-500 text-[10px] mt-4">Última actualización: Marzo 2026</p>`;
+            <p><strong>Datos Personales:</strong> Guardamos en Firebase (Google) tu nombre de usuario y los datos de tu partida. Firebase gestiona la contraseña: nosotros no podemos verla. Tu nombre de mánager, tu club y tus resultados pueden verlos otros jugadores.</p>
+            <p class="text-slate-500 text-[10px] mt-4">Última actualización: Diciembre 2026</p>`;
     }
     document.getElementById('modal-legal').classList.remove('hidden');
 }
